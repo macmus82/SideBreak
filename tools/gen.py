@@ -1,0 +1,18 @@
+"""Makes everything that is not code."""
+from pack import Pack
+import gen_level, gen_soldiers, gen_hive, fxsheet, soldiers, hive, gen_ui, boom, beam
+def w555(c): c = [min(31, max(0, round(v*31/255))) for v in c]; return c[0] | c[1] << 5 | c[2] << 10
+def main():
+    pk = Pack(); pk.define('N_CELLS', 36); gen_level.build(pk); gen_soldiers.build(pk); gen_hive.build(pk); fxsheet.build(pk); gen_ui.build(pk); boom.build(pk); beam.build(pk)
+    P = [soldiers.PAL['rusk'], soldiers.PAL['vey'], soldiers.PAL['over'], fxsheet.OBPAL[3], fxsheet.OBPAL[4]]
+    pk.tabs.append('const u16 obj_pal[20] = {'+','.join(str(w555(c)) for p in P for c in [(0, 0, 0)]+list(p))+'};'); pk.head.append('extern const u16 obj_pal[20];')
+    pk.tabs.append(f'const u16 hive_pal[{len(hive.COL)}][4] = {{'+','.join('{'+','.join(str(w555(c)) for c in [(0, 0, 0)]+list(p))+'}' for p in hive.COL.values())+'};'); pk.head.append(f'extern const u16 hive_pal[{len(hive.COL)}][4];')
+    for i, k in enumerate(hive.COL): pk.define('AP_'+k.upper(), i)
+    for n in ('gen_sound', 'gen_boss', 'gen_story'):
+        try: m = __import__(n)
+        except ModuleNotFoundError as e:
+            if e.name != n: raise
+            continue
+        m.build(pk)
+    pk.write()
+if __name__ == '__main__': main()

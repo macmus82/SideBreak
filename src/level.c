@@ -1,0 +1,120 @@
+#pragma bank 2
+#include "sb.h"
+#include "snd.h"
+#include "ui.h"
+/* The place: columns that come in on the right while the screen moves on, what waits in them, the skies far behind. */
+u16 cam, cam_end; u8 camx, camy, stage, stop_t, slow_t, shake, light_st, light_t, goal, tide, up_, weather, gst; static u16 band_o[3];
+static u8 light_now, seg_n, seg_i, col, top, n_segs, seg0, eof; static u16 cols;             /* col: next column of the piece seg_n; cols: columns laid since the start of the stage */
+static seg_t sg; static stage_t st; static u8 sp[4], sp_have; static u16 sp_p; static u8 run_last;
+#define RUN_LEG 4                                          /* pieces of one place before the endless run goes elsewhere */
+static u8 wq_k[8], wq_a[8], wq_x[8], wq_y[8], wq_n;             /* those who found no room yet */
+static u8 waves, hold_t, hold_n; static u16 hold_at; static u8 hold_k, hold_a;
+u8 chk_seg; static u8 chk_on, chk_new; static u16 chk_at, seg_at;                      /* where the piece that comes in began, in pixels */
+
+void colours(const u8 *c) BANKED { u8 i; for (i = 0; i != 3; i++) { apal[i] = c[i]; memcpy(obp+40+(i << 3), hive_pal[c[i]], 8); } pal_new |= P_OB; }
+void light(u8 s) BANKED { light_now = s; copy_far(st.pb, st.p+(u16)s*56, bgp, 56); pal_new |= P_BG; }
+static u8 __at(0xD800) big[1024];
+static const u16 bar_pal[4] = { 0x2D87, 0x1062, 0x1E9F, 0x6FBF };      /* the status bar: steel, dark, amber, cream */
+
+FN u16 col_dst(u8 c, u8 r) { u8 k = c & 15; return (k < 8 ? 0x9000+((u16)k << 8) : 0x8000+((u16)k << 8))+((u16)r << 4)+(c >> 4); }      /* where the tiles of column c begin at row r */
+/* one more column: tiles, colours, walls, and who waits there */
+FN void next_seg(void) {
+  u8 n;
+  if (gmode == 1) { if (seg_i == RUN_LEG) { eof = 1; return; } do n = rndn(n_segs); while (n == run_last); run_last = n; sg = segs[seg0+n]; seg_i++; }      /* the endless run: pieces in any order */
+  else { seg_n++; if (seg_n >= n_segs) { eof = 1; return; } sg = segs[seg0+seg_n]; }
+  col = 0; sp_p = (u16)sg.a+1024; sp_have = 0; seg_at = cols << 3;
+}
+FN void queue(u8 k, u8 x, u8 y, u8 a) { if (wq_n == 8) return; wq_k[wq_n] = k; wq_x[wq_n] = x; wq_y[wq_n] = y; wq_a[wq_n] = a; wq_n++; }
+FN void special(u8 k, u8 x, u8 y, u8 a) {
+  switch (k) {
+    case 0x80: case 0x83: hold_at = seg_at; hold_k = k == 0x80 ? G_HOLD : G_CAPT; hold_a = a; if (cam_end > seg_at) cam_end = seg_at; break;
+    case 0x81: if (gmode != 1) { chk_on = 1; chk_new = seg_n+(col > 16); chk_at = cols << 3; } break;                    /* a place to come back to: taken when the soldiers reach it, see level_step */
+    case 0x82: if (!(logs & (1 << stage))) item_new(I_LOG, x, y, stage); break;
+    case 0x84: if (gmode != 1) item_new(I_HEART, x, y, 0); break;
+    case 0x85: item_new(I_CORE, x, y, 0); break;
+  }
+}
+FN void lay(void) {
+  u8 c = (u8)cols & 31, r; static u8 b[16]; u8 *p, *q; u16 a;
+  if (col == 32) next_seg();
+  if (eof) return;
+  vq(sg.tb, (u16)sg.t+((u16)col << 8)+((u16)top << 4), col_dst(c, top), 16-top);
+  a = (u16)sg.a+((u16)col << 4); copy_far(sg.ab, (u8 *)(a+top), ca+((u16)c << 4)+top, 16-top);      /* pieces are as wide as the map: col and c are the same */
+  cq(c); copy_far(sg.ab, (u8 *)(a+512), b, 16); p = cm+c; q = b; for (r = 16; r; r--) { *p = *q++; p += 32; }
+  for (;;) {                                                 /* the list is in the order of the columns */
+    if (!sp_have) { copy_far(sg.ab, (u8 *)sp_p, sp, 4); sp_have = 1; }
+    if (sp[0] != col) break;
+    if (sp[2] & 0x80) special(sp[2], (u8)(cols << 3)+4, sp[1]+8, sp[3]); else queue(sp[2], sp[3] & 0x80 ? 0 : (u8)(cols << 3)+4, sp[1]+8, sp[3]);
+    sp_p += 4; sp_have = 0;
+  }
+  col++; cols++;
+}
+FN void who_waits(void) {
+  u8 i, x; if (!wq_n) return;
+  x = wq_a[0] & 0x80 ? camx-12 : wq_x[0];
+  i = alien_new(wq_k[0], x, wq_y[0], wq_a[0] & 0x7F); if (i == 255) { if (SCRX(wq_x[0]) > 200 && !(wq_a[0] & 0x80)) goto off; return; }
+  if (wq_a[0] & 0x80) en[i].dir = 0;
+off: wq_n--; for (i = 0; i != wq_n; i++) { wq_k[i] = wq_k[i+1]; wq_x[i] = wq_x[i+1]; wq_y[i] = wq_y[i+1]; wq_a[i] = wq_a[i+1]; }
+}
+
+/* ---------------------------------------------------------------- the skies */
+FN void sky_in(void) { u8 c, r, i; u16 p = (u16)st.k; static u8 b[8]; top = st.top; if (!top) return; for (c = 0; c != 32; c++) { while (vq_left < 24) frame(); vq(st.kb, p+((u16)c*top << 4), col_dst(c, 0), top); copy_far(st.kb, (u8 *)(p+((u16)top << 9)+(u16)c*top), b, top); for (i = 0; i != top; i++) ca[((u16)c << 4)+i] = b[i]; } }
+FN void bands(void) {
+  u8 i, y = 0, n; band_t *b = st.band; ly_first();
+  for (i = 0; i != 3 && b->rows; i++, b++) { band_o[i] += b->own; n = (u8)(cam >> b->shift)+(u8)(band_o[i] >> 4); ly_add(y, n, 0); y += b->rows << 3; }
+  ly_add(y, shx, shy); ly_last();
+}
+
+/* ---------------------------------------------------------------- beginning */
+void stage_load(u8 n) BANKED {
+  u16 i; stage = n; st = stages[n]; seg0 = st.seg0; n_segs = st.segs; weather = st.weather; up_ = st.up; memset(cm, 0, 1024); memset(band_o, 0, 6); chk_on = chk_seg = 0;
+  memset(bgp, 0, 64); pal_new = P_BG; frame();
+  for (i = 0; i != 512; i++) ((u8 *)0xD400)[i] = 0;
+  { u8 r, c, *p = big; for (r = 0; r != 32; r++) for (c = 0; c != 32; c++) *p++ = (c << 4) | (r & 15); while (vq_left < 70) frame(); vq(1, (u16)big, 0x9800, 64); frame(); }      /* each place of the map has its own tile, for good */
+  sky_in(); { u8 c; for (c = 0; c != 32; c++) { while (vq_left < 12) frame(); cq(c); if ((c & 7) == 7) frame(); } } colours(st.ap); memcpy(bgp+56, bar_pal, 8); memcpy(obp, obj_pal, 40); frame(); aliens_clear(); fx_clear();
+}
+void level_begin(u8 seg) BANKED {                            /* the first screenful from a piece on */
+  u8 i; cam = 0; camx = camy = 0; cols = 0; eof = 0; seg_n = seg-1; col = 32; cam_end = 0xFFFF; wq_n = 0; hold_at = 0xFFFF; hold_n = 0; gst = G_GO; run_last = 255; seg_i = 0; stop_t = slow_t = shake = light_t = 0; tide = 0; goal = 0;
+  for (i = 0; i != 24; i++) { while (vq_left < 40) frame(); lay(); } frame(); frame();
+}
+
+static const u8 wave_k[7][6] = {
+  { K_MITE, K_HOUND, K_HUSK, K_HOUND, K_MITE, K_WASP }, { K_GUARD, K_GUARD, K_SHIELDER, K_DRONE, K_MITE, K_SAPPER }, { K_WASP, K_LEAPER, K_SLAG, K_WASP, K_LEAPER, K_SLAG },
+  { K_GUARD, K_DRONE, K_LEAPER, K_SHIELDER, K_WASP, K_RAM }, { K_STALKER, K_HUSK, K_SNAPPER, K_STALKER, K_BRUTE, K_HUSK }, { K_HOUND, K_LEAPER, K_BORER, K_PUFFER, K_PRIEST, K_LEAPER }, { K_BRUTE, K_STALKER, K_LEAPER, K_PRIEST, K_BORER, K_HOUND } };
+/* ---------------------------------------------------------------- waves: the way on is shut until they are dead */
+FN void wave(void) {
+  u8 n = 2+(stage >> 1)+hard+co, k; const u8 *w = wave_k[stage];
+  if (hold_k == G_CAPT) n = waves == 1 ? 1 : 2+hard; if (n > 5) n = 5;
+  while (n) { k = w[rndn(6)]; if (hold_k == G_CAPT && waves == 1) { k = hold_a; queue(k, camx+170, 104, 0); hold_n = 1; return; } queue(k, camx+168+(n << 2), k == K_WASP || k == K_DRONE || k == K_PUFFER ? 40+rndn(30) : 104, (n & 1) && k != K_GUARD && k != K_SHIELDER ? 0x80 : 0); n--; }
+}
+FN void hold(void) {
+  u8 i;
+  if (gst == G_GO) { if (cam != hold_at) return; gst = hold_k; waves = hold_k == G_CAPT ? 2 : 3; hold_t = 40; say(Y_HOLD, 120); sfx(S_WARN); return; }
+  if (hold_t) { hold_t--; if (!hold_t) { waves--; wave(); } return; }
+  if (hold_n && !wq_n) { for (i = 0; i != NE; i++) if (en[i].kind == hold_a && en[i].st == 250) { captain_new(i); hold_n = 0; break; } }
+  if (en_n || wq_n) return;
+  if (waves) { hold_t = 30; return; }
+  gst = G_GO; hold_at = 0xFFFF; cam_end = 0xFFFF; goal = 180; sfx(S_CLEAR); say(Y_GO, 100); gain(30);
+}
+
+/* ---------------------------------------------------------------- once a frame */
+void level_step(void) BANKED {
+  soldier *m = pl+lead; u8 x = SCRX(PXH(m)), w, n;
+  if (light_t) { if (!--light_t) light_st = 0; } if (light_st != light_now) light(light_st);
+  if (goal) goal--;
+  /* the screen goes on, never back. It hurries when the soldier runs away from it */
+  if (co && pl[me ^ 1].act < A_DOWN && pl[me].act < A_DOWN) { w = SCRX(PXH(pl)); n = SCRX(PXH(pl+1)); x = (w >> 1)+(n >> 1); if (w > 150 || n > 150) x = 80; if (w < 24 || n < 24) x = 0; }
+  if (st.own && gst == G_GO) { n = tick & 1 ? st.own : st.own >> 1; if (x > 100) n++; }
+  else { w = m->dir ? 92 : 68; n = 0; if (x > w && x < 180) { x -= w; n = x > 40 ? 3 : x > 14 ? 2 : (x > 4 || (tick & 1)) ? 1 : 0; } }
+  while (n && cam != cam_end) { cam++; n--; if (eof && cam == (cols << 3)-256+96) { cam_end = cam; gst = G_EXIT; } }
+  camx = (u8)cam; camy = 0;
+  if ((u8)((u8)cols-(u8)(cam >> 3)) < 24 && vq_left > 30) lay();
+  who_waits();
+  if (hold_at != 0xFFFF) hold();
+  if (chk_on && gst == G_GO && (u16)(cam+x) > chk_at) { chk_on = 0; chk_seg = chk_new; { say(Y_CHECK, 90); sfx(S_CORE2); for (n = 0; n != 2; n++) if (!pl[n].hp) { pl[n].hp = 1; if (co) pl[n].act = A_RUN; } } }
+}
+/* where the picture is, right before it is drawn */
+void level_show(void) BANKED {
+  shx = camx; shy = camy; if (shake) { shake--; shx += (vrnd() & 3)-1; shy += (vrnd() & 1); }
+  bands();
+}

@@ -1,0 +1,150 @@
+#pragma bank 3
+#include "sb.h"
+#include "snd.h"
+#include "ui.h"
+/* Rusk and Vey: legs, jumps, what each of them can do in the air, and what happens when something hits. */
+soldier pl[2]; u8 cur, lead, combo, combo_t; static soldier *m; static u8 me_, p, h, safe_x[2];
+static const i16 run_v[2] = { 0x138, 0x160 };
+#define JUMP_V (-0x42A)
+#define GRAV_UP 0x31                                         /* while A is held: a high jump */
+#define GRAV 0x4A
+#define FALL_MAX 0x400
+
+u8 chest(soldier *q) BANKED { u8 y = PYH(q); return q->act == A_PRONE ? y-4 : q->act == A_SLIDE ? y-6 : q->act == A_CUT ? y-11 : y-14; }
+void soldiers_init(void) BANKED {
+  u8 i; for (i = 0; i != 2; i++) { u8 w = pl[i].wpn, hp = pl[i].hp, mx = pl[i].hpmax, k = pl[i].mk; memset(pl+i, 0, sizeof(soldier)); pl[i].wpn = w; pl[i].hp = hp; pl[i].hpmax = mx; pl[i].mk = k; pl[i].in = co ? i ^ sides : 0; pl[i].act = co || i == cur ? A_RUN : A_OUT; }
+  if (co) cur = me ^ sides; lead = co ? 0 : cur; combo = combo_t = 0; mshown[0] = mshown[1] = 255;
+}
+void soldiers_place(u8 x, u8 y) BANKED { u8 i; for (i = 0; i != 2; i++) { pl[i].x = (u16)(u8)(x-(co && i ? 14 : 0)) << 8; pl[i].y = (u16)y << 8; pl[i].vx = pl[i].vy = 0; pl[i].inv = 60; pl[i].dir = 0; pl[i].jam = 0; pl[i].heat = 0; if (pl[i].act == A_DOWN && pl[i].hp) pl[i].act = A_RUN; safe_x[i] = x; } }
+
+/* ---------------------------------------------------------------- bodies and walls */
+FN u8 tall(void) { return m->act == A_PRONE || m->act == A_SLIDE ? 9 : 21; }
+FN void move_x(void) {
+  u16 nx = m->x+m->vx; u8 x = nx >> 8, y = PYH(m), s = SCRX(x), q, t = tall();
+  if (!m->vx) return;
+  if (m->vx < 0) { if (s < 8 || s > 208) { m->vx = 0; return; } q = x-4; } else { if (s > 152 && s < 208) { m->vx = 0; return; } q = x+4; }
+  if ((cell(q, y-9) | cell(q, y-t)) & C_WALL) { m->vx = 0; return; }
+  if (cell(q, y-1) & C_WALL) { if (!m->gnd || (cell(x, y-t-8) & C_WALL)) { m->vx = 0; return; } ((u8 *)&m->y)[1] = (y-1) & 0xF8; }      /* a step of eight pixels is taken in stride */
+  m->x = nx;
+}
+FN void move_y(void) {
+  u16 ny = m->y+m->vy; u8 y0 = PYH(m), y = ny >> 8, x = PXH(m), c;
+  if (m->vy < 0) { if (cell(x-2, y-21) & C_WALL || cell(x+2, y-21) & C_WALL) { m->vy = 0; return; } m->y = ny; m->gnd = 0; return; }
+  c = cell(x-3, y) | cell(x+3, y);
+  if ((c & C_WALL) || ((c & C_LEDGE) && !m->drop && (u8)(y-y0) >= (y & 7))) {
+    m->y = (u16)(y & 0xF8) << 8; m->ground = c; if (!m->gnd && m->vy > 0x200) { m->an = 0; fx_new(X_DUST, x, y-3, 7, 0); } m->vy = 0; m->gnd = 1; m->air = 1; if (m->act == A_RUN && !(tick & 7) && (cell(x-9, y) & cell(x+9, y) & C_WALL)) safe_x[me_] = x; return;
+  }
+  m->y = ny; m->gnd = 0;
+}
+FN void gravity(void) { if (m->vy < FALL_MAX) m->vy += m->vy < 0 && (p & J_A) ? GRAV_UP : GRAV; if (m->vy > FALL_MAX) m->vy = FALL_MAX; if (m->vy < -0x180 && !(p & J_A) && !m->brk) m->vy += 0x60; }
+FN void toward(i16 v, u8 by) { i16 d = v-m->vx; if (d > (i16)by) m->vx += by; else if (d < -(i16)by) m->vx -= by; else m->vx = v; }
+/* what is underfoot when somebody comes down from above at column x: 255 nothing */
+FN u8 footing(u8 x) { u8 y; for (y = 40; y < 126; y += 8) if ((cell(x-3, y) & cell(x+3, y)) & (C_WALL | C_LEDGE)) return y; return 255; }
+FN void drop_in(void) {                                      /* back onto the screen, from above, where there is ground */
+  u8 x = safe_x[me_], i; if (SCRX(x) < 20 || SCRX(x) > 150) x = camx+24;
+  for (i = 0; i != 18; i++, x += 8) if (footing(x) != 255 && SCRX(x) < 150) break;
+  m->x = (u16)x << 8; m->y = up_ ? (u16)(u8)(camy+8) << 8 : 0x0400; m->vx = 0; m->vy = 0x80; m->inv = 100; m->act = A_RUN; m->air = 1; m->gnd = 0; m->drop = 0;
+}
+
+/* ---------------------------------------------------------------- hurt */
+static u8 out_t;
+void soldier_hurt(u8 i, u8 dmg, u8 right) BANKED {           /* right: it came from the right */
+  soldier *q = pl+i; if (q->inv || q->act >= A_TAG) return;
+  hurts++; combo = 0; hud_new = 1; sfx(S_HURT); quake(7); flash(4, 5); stop_t = 5; q->jam = 0;
+  if (dmg >= q->hp) { q->hp = 0; q->act = A_DOWN; q->t = 0; q->vx = right ? -0x180 : 0x180; q->vy = -0x2C0; q->gnd = 0; sfx(S_DOWN); gold(0, 0, 255); slow_t = 40; return; }
+  q->hp -= dmg; q->act = A_HURT; q->t = 0; q->inv = 100; q->vx = right ? -0x140 : 0x140; q->vy = -0x1C0; q->gnd = 0; if (q->hp == 1 && i == cur) sfx(S_VITALS);
+}
+FN void bottom(void) {                                       /* fell out of the world, or into something that burns */
+  if (m->act == A_DOWN) { m->act = A_OUT; m->t = 0; return; }
+  sfx(S_HURT); hurts++; combo = 0; hud_new = 1; if (m->hp <= 1) { m->hp = 0; m->act = A_OUT; m->t = 0; sfx(S_DOWN); return; }
+  m->hp--; flash(4, 5); drop_in();
+}
+
+/* ---------------------------------------------------------------- the partner takes over */
+FN void partner(u8 strike_) {
+  soldier *q = pl+(cur ^ 1); if (!q->hp) return;
+  q->x = m->x; q->y = m->y; q->vx = 0; q->vy = 0; q->dir = m->dir; q->act = A_TAG; q->t = 0; q->inv = 70; q->gnd = m->gnd; q->air = 1; q->drop = 0; q->swap = 90; q->fire = 60; q->jam = 0; q->heat = 0; q->sel = 255; safe_x[cur ^ 1] = safe_x[cur];
+  if (m->act != A_DOWN) { m->act = A_OUT; m->t = 0; } cur ^= 1; lead = cur; mshown[cur] = 255; hud_new = 1; sfx(S_TAG); if (!strike_) return;
+}
+FN void land_hard(u8 r, u8 dmg) {
+  u8 i, x = PXH(m), y = PYH(m); quake(7); sfx(S_SLAM); fx_new(X_DUST, x-9, y-3, 12, 0); fx_new(X_DUST, x+9, y-3, 12, 0); gold(x, y-10, r+6);
+  for (i = 0; i != NE; i++) if (er[i] && NEAR(ex[i], x, r+er[i]) && NEAR(ey[i], (u8)(y-8), 18+eh[i])) alien_hit(i, dmg, SCRX(ex[i]) > SCRX(x) ? 48 : 16, H_PUSH | H_ALL | H_HAND);
+}
+
+/* ---------------------------------------------------------------- hands */
+FN void cut(void) {                                          /* the blade: close, and it means it */
+  u8 i, x = PXH(m)+(m->dir ? -13 : 13), y = PYH(m)-12;
+  for (i = 0; i != NE; i++) if (er[i] && NEAR(ex[i], x, 13+er[i]) && NEAR(ey[i], y, 15+eh[i])) { alien_hit(i, 34+(m->mk << 3), m->dir ? 16 : 48, H_HAND | H_ALL | H_PUSH); gain(4); stop_t = 3; }
+  gold(x, y, 20);
+}
+FN u8 close_by(void) { u8 i, x = PXH(m)+(m->dir ? -11 : 11), y = PYH(m)-11; for (i = 0; i != NE; i++) if (er[i] && !(en[i].flags & (F_BOSS | F_HID)) && NEAR(ex[i], x, 9+er[i]) && NEAR(ey[i], y, 9+eh[i])) return 1; return 0; }
+FN void ram_(u8 dmg) { u8 i, x = PXH(m), y = PYH(m)-11; for (i = tick & 1; i < NE; i += 2) if (er[i] && NEAR(ex[i], x, 11+er[i]) && NEAR(ey[i], y, 12+eh[i])) { alien_hit(i, dmg, m->vx < 0 ? 16 : 48, H_PUSH | H_ALL | H_HAND); stop_t = 2; } }
+
+FN void aim(void) {
+  u8 u = p & J_UP, d = p & J_DOWN, s = p & (J_LEFT | J_RIGHT);
+  if (s == J_LEFT) m->dir = 1; else if (s == J_RIGHT) m->dir = 0;
+  m->aim = u ? s ? 1 : 2 : d ? s ? 3 : m->gnd ? 0 : 4 : 0;
+}
+FN void jump(void) { m->vy = JUMP_V; m->gnd = 0; m->coy = m->jb = 0; m->act = A_RUN; m->brk = 0; m->an = 0; m->ground = 0; sfx(S_JUMP); }
+
+FN void one(void) {
+  u8 x, y, c, fr; i16 v;
+  if (m->inv) m->inv--; if (m->swap) m->swap--; if (m->fire < 250) m->fire++; if (m->drop) m->drop--; if (m->jb) m->jb--; if (m->t < 255) m->t++; m->an++; if (m->kick) m->kick--;
+  p = pad[m->in]; h = hit[m->in]; if (gst == G_WIN) p = h = 0; if (h & J_A) m->jb = 7;
+  if (m->gnd) m->coy = 6; else if (m->coy) m->coy--;
+  switch (m->act) {
+    case A_DOWN: gravity(); if (m->gnd) toward(0, 0x14); move_x(); move_y(); if (PYH(m) > 134 && PYH(m) < 200 && !up_) { m->act = A_OUT; m->t = 0; } if (m->t > 50) { m->act = A_OUT; m->t = 0; } return;
+    case A_HURT: gravity(); move_x(); move_y(); if (m->t > 16) m->act = A_RUN; goto places;
+    case A_TAG: if (m->t == 2) { land_hard(34, 26+(m->mk << 3)); fx_new(X_RING, PXH(m), PYH(m)-10, 12, 0); } if (m->t > 9) m->act = A_RUN; goto places;
+    case A_CUT: if (m->t == 4) cut(); toward(0, 0x20); gravity(); move_x(); move_y(); if (m->t > 15) m->act = A_RUN; goto places;
+    case A_DASH:
+      if (me_ == RUSK) { ram_(24); if (m->t & 1) fx_new(X_SMOKE, PXH(m), PYH(m)-10, 7, 0); } else if (!(m->t & 1)) fx_new(X_RING, PXH(m), PYH(m)-11, 5, 0);
+      c = (u8)(m->vx >> 8); move_x(); if (m->vy) move_y(); if (m->t > (me_ == RUSK ? 15 : 10) || (!m->vx && c)) { m->act = A_RUN; m->vx = m->vx/2; m->vy = m->vy/2; if (m->inv < 8) m->inv = 8; } goto places;
+    case A_SLAM: m->vy = 0x5C0; m->vx = 0; y = PYH(m); move_y(); if (m->gnd) { land_hard(30, 40+(m->mk << 3)); m->act = A_RUN; m->inv = 14; m->an = 0; } goto places;
+    case A_SLIDE: v = 0x2C0-((u16)m->t << 4); m->vx = m->dir ? -v : v; gravity(); move_x(); move_y(); if (!(m->t & 3)) fx_new(X_DUST, PXH(m), PYH(m)-3, 7, 0); if (!m->gnd) m->act = A_RUN; if (m->t > 24 && !(cell(PXH(m), PYH(m)-20) & C_WALL)) m->act = A_RUN; if (m->jb && !(p & J_DOWN)) jump(); goto places;
+  }
+  /* SELECT: a tap calls the partner (or the skyfire when it is ready), holding it keeps the feet still */
+  if (p & J_SELECT) { if (m->sel < 254) m->sel++; }
+  else { if (m->sel && m->sel < 14) { if (charge == CH_FULL) strike(PXH(m)+(m->dir ? -40 : 40), PYH(m)-8); else if (!co && !m->swap && pl[cur ^ 1].hp) { partner(1); return; } else sfx(S_NO); } m->sel = 0; }
+  aim(); c = p & (J_LEFT | J_RIGHT); v = c == J_LEFT ? -run_v[me_] : c == J_RIGHT ? run_v[me_] : 0; if (m->sel > 13 && m->gnd) { v = 0; if ((p & J_DOWN) && !c) m->aim = 3; }
+  if (m->act == A_PRONE && (!(p & J_DOWN) || c || !m->gnd)) m->act = A_RUN;
+  if (m->gnd) {
+    fr = m->ground & C_ICE; toward(v, fr ? 9 : 0x48);
+    if ((p & J_DOWN) && !c && m->sel < 14) { m->act = A_PRONE; m->vx = 0; m->aim = 0; }
+    if (m->jb && (p & J_DOWN)) { m->jb = 0; if ((m->ground & (C_WALL | C_LEDGE)) == C_LEDGE) { m->drop = 9; m->gnd = 0; m->coy = 0; m->act = A_RUN; } else { m->act = A_SLIDE; m->t = 0; if (m->inv < 16) m->inv = 16; if (c) m->dir = c == J_LEFT; sfx(S_PHASE); } }
+  } else toward(v, 0x20);
+  if (m->jb && m->coy && m->act <= A_PRONE) jump();
+  else if ((h & J_A) && !m->gnd && !m->coy && m->air) {        /* once in the air: Rusk rams or slams, Vey phases */
+    m->air = 0; m->jb = 0; m->t = 0;
+    if (me_ == RUSK) { if ((p & J_DOWN) && !c) { m->act = A_SLAM; m->inv = 20; sfx(S_CHARGE); } else { m->act = A_DASH; m->inv = 18; m->vx = m->dir ? -0x340 : 0x340; m->vy = 0; sfx(S_CHARGE); } }
+    else { u8 k = (p & J_UP) ? c ? 1 : 2 : (p & J_DOWN) ? c ? 3 : 4 : 0; static const i16 dx[5] = { 0x420, 0x2F0, 0, 0x2F0, 0 }, dy[5] = { 0, -0x2F0, -0x3E0, 0x2F0, 0x420 }; m->act = A_DASH; m->inv = 16; m->vx = m->dir ? -dx[k] : dx[k]; m->vy = dy[k]; sfx(S_PHASE); if (near_t > 44) { slow_t = 24; gain(8); } }
+    return;
+  }
+  gravity(); move_x(); move_y();
+  /* hands */
+  m->trig = p & J_B ? 1 : 0;
+  if ((h & J_B) && !m->jam && m->act == A_RUN && close_by()) { m->act = A_CUT; m->t = 0; sfx(S_CUT); m->fire = 0; }
+  else shoot_gun(m, me_);
+places:
+  x = PXH(m); y = PYH(m);
+  if (SCRX(x) < 8 || SCRX(x) > 224) { m->x = (u16)(u8)(camx+8) << 8; if (cell(camx+11, y-9) & C_WALL) { m->inv = 0; soldier_hurt(me_, 1, 0); drop_in(); } }      /* the screen pushes */
+  if (!up_ && y > 150 && y < 210) { bottom(); return; }
+  if (up_ && SCRY(y) > 150 && SCRY(y) < 210) { bottom(); return; }
+  if (cell(x, y-2) & C_BAD) { fx_new(X_SMOKE, x, y-6, 14, 0); fx_new(X_SPARK, x, y-10, 8, 0); bottom(); return; }
+  if (m->act == A_RUN && m->gnd) { if (m->vx && !(m->an & 15)) sfx(S_STEP); }
+}
+void soldiers_step(void) BANKED {
+  u8 i; soldier *q;
+  if (combo_t && !--combo_t) { combo = 0; hud_new = 1; }
+  for (i = 0; i != 2; i++) { m = pl+i; me_ = i; if (m->act != A_OUT) one(); else if (m->t < 255) m->t++; }
+  if (!co) {                                                 /* the one who waits gets a little better; the one who falls is relieved */
+    q = pl+(cur ^ 1); if (q->hp && q->hp < q->hpmax && !(tick & 7) && ++q->rest > 180) { q->rest = 0; q->hp++; hud_new = 1; }
+    m = pl+cur; me_ = cur;
+    if (m->act == A_OUT) { if (!q->hp) { if (m->t > 50) gst = G_DEAD; } else if (m->t > 20) { partner(0); m = pl+cur; me_ = cur; drop_in(); m->act = A_RUN; } }
+    lead = cur;
+  } else {                                                   /* two players: whoever stands over the other one for a moment brings them back */
+    if (pl[0].act == A_OUT && pl[1].act == A_OUT) { if (pl[0].t > 60 && pl[1].t > 60) gst = G_DEAD; }
+    lead = pl[0].act < A_DOWN ? 0 : 1;
+    for (i = 0; i != 2; i++) { m = pl+i; me_ = i; if (m->act == A_OUT && !m->hp && m->t > 240 && pl[i ^ 1].act < A_TAG && pl[i ^ 1].hp > 1) { pl[i ^ 1].hp--; m->hp = 1; safe_x[i] = PXH(pl+(i ^ 1)); drop_in(); sfx(S_TAG); hud_new = 1; } }
+  }
+}

@@ -1,0 +1,159 @@
+#pragma once
+#include <gbdk/platform.h>
+#include <gb/cgb.h>
+#include <gb/isr.h>
+#include <string.h>
+typedef uint8_t u8; typedef int8_t i8; typedef uint16_t u16; typedef int16_t i16; typedef uint32_t u32;
+typedef struct { u8 bank; const u8 *p; } far_t;
+#include "assets.h"
+#define ART(n) B_##n, A_##n              /* bank and address of a piece of art, always together */
+#ifdef PROF
+#define FN
+#else
+#define FN static
+#endif
+
+/* ---------------------------------------------------------------- fixed pages (the interrupts and the asm loops like them)
+   Places are pixels of a ring of 256 x 256: the screen's corner is at camx, camy, and what lies more than a screen behind is
+   what comes next. So all comparing is done with differences. */
+extern u8 __at(0xC000) oam[160];
+extern u8 __at(0xC100) vqb[256];      /* picture copies: bank, last line and vram bank, src hi lo, dst hi lo, work ram bank, blocks-1 */
+extern u8 __at(0xC200) bgp[64];
+extern u8 __at(0xC240) obp[64];
+extern u8 __at(0xC280) hudb[64];      /* two rows of the status bar, 32 apart */
+extern u8 __at(0xC2C0) cqb[16];       /* columns that get new colours */
+extern u8 __at(0xC2D0) lyt[48];       /* two lists of what changes on the way down the screen: scx, scy, lcdc, next line */
+extern u8 __at(0xC400) ex[16];        /* aliens as the bullets see them: middle x, middle y, half as wide (0: not there), half as high */
+extern u8 __at(0xC410) ey[16];
+extern u8 __at(0xC420) er[16];
+extern u8 __at(0xC430) eh[16];
+extern u8 __at(0xD000) cm[1024];      /* what each 8x8 cell of the ring is */
+extern u8 __at(0xD400) ca[512];       /* the colours of the ring, column by column (16 rows) */
+#define C_WALL 1
+#define C_LEDGE 2                     /* from above only */
+#define C_BAD 4                       /* burns, drowns */
+#define C_ICE 8
+
+/* ---------------------------------------------------------------- video */
+extern volatile u8 ready, frames; extern u8 tick, vq_t, vq_e, vq_h, vq_left, cq_t, cq_e, cq_h, pal_new, hud_new, hud_go, wy, due, ly_new, ly_n;
+void settle(void); void post(void); u8 lines(void); u8 spent(void);
+#define P_BG 1
+#define P_OB 2
+void vq(u8 bank, u16 src, u16 dst, u8 n);          /* dst: bit 0 set = vram bank 1 */
+void cq(u8 col);                                   /* column col of the map takes its colours from ca */
+void ly_first(void); void ly_add(u8 line, u8 sx, u8 sy); void ly_last(void);      /* from this line on the picture is moved by sx, sy */
+void frame(void);                                  /* show what was prepared, wait for the next frame */
+void wait(u8 n);
+void copy_far(u8 bank, const void *src, void *dst, u16 n); u8 peek_far(u8 bank, u16 src);
+extern u8 on; void spr(u8 y, u8 x, u8 t, u8 a); void fig_draw(u8 y, u8 x); extern u8 *fd_p; extern u8 fd_t, fd_m, fd_a;
+
+/* ---------------------------------------------------------------- numbers */
+extern u16 rs, vrs; u8 rnd(void); u8 vrnd(void); u8 rndn(u8 n);
+u8 ang_to(u8 x0, u8 y0, u8 x1, u8 y1);             /* 0-63, 0 down, clockwise: 16 left, 32 up, 48 right */
+extern const i8 sn64[80];
+#define SX(a) (-sn64[(a) & 63])
+#define SY(a) (sn64[((a) & 63)+16])
+u8 dist8(u8 x0, u8 y0, u8 x1, u8 y1); i8 mul6(i8 s, u8 k);
+#define ABS(a) ((a) < 0 ? -(a) : (a))
+#define NEAR(a, b, r) ((u8)((a)-(b)+(r)) < (u8)((r) << 1))
+#define SCRX(x) ((u8)((x)-camx))                   /* where on the screen */
+#define SCRY(y) ((u8)((y)-camy))
+u8 cell(u8 x, u8 y);                               /* flags of the cell at a point */
+
+/* ---------------------------------------------------------------- pads */
+extern u8 pad[2], pad0[2], hit[2], let[2], lead, co, me, sides; extern u8 lk_on, lk_clock, lk_why; void pads(void); void link_stop(void); u8 link_try(void);
+
+/* ---------------------------------------------------------------- soldiers */
+enum { RUSK, VEY };
+enum { A_RUN, A_PRONE, A_SLIDE, A_CUT, A_DASH, A_SLAM, A_TAG, A_HURT, A_DOWN, A_OUT };
+enum { W_RIFLE, W_BREACH, W_DRAGON, W_ARC, W_RAIL, W_SAW, W_SWARM, W_FROST, N_WPN };
+typedef struct {
+  u16 x, y; i16 vx, vy;                                      /* feet, 8.8; speed in 1/256 of a pixel */
+  u8 in, act, t, hp, hpmax, inv;                             /* pad; what they are doing, for how long; health; blinking */
+  u8 dir, aim, gnd, coy, jb, an, brk;                        /* looks left; 0 ahead, 1 up and ahead, 2 up, 3 down and ahead, 4 down; on something; just left it; A pressed a moment ago; steps; the leap */
+  u8 air, fire, sel, drop, ground;                           /* air moves left; steps since the last shot; SELECT held; falls through a ledge; what is underfoot */
+  u8 wpn, mk, cool, heat, jam, fresh, kick, rl, hot, trig;   /* the weapon; reload: steps since it began, +128 = fumbled; steps the shots stay strong */
+  u8 rest, streak, swap;
+} soldier;
+#define RL_JAM 90
+#define RL_LAG 8
+extern const u8 rl_at[]; extern u8 combo, combo_t; extern u8 mlist[2][32]; extern u8 mshown[2];
+extern soldier pl[2]; extern u8 cur;
+#define PXH(m) (((u8 *)&(m)->x)[1])
+#define PYH(m) (((u8 *)&(m)->y)[1])
+u8 chest(soldier *m) BANKED;                                      /* y of the one spot that can be hit */
+
+/* ---------------------------------------------------------------- aliens */
+#define NE 12
+typedef struct {                                             /* 32 bytes; src/fast.c knows these places. x, y: feet; speed in sixteenths of a pixel */
+  u8 kind, st, t, dir; u16 x, y; i8 vx, vy; i16 hp;
+  u8 an, shown, r, flags, at, tile, sz, pal;                 /* at: colours, 0 = not drawn; sz: pieces */
+  u8 flash, stun, burn, cold, wall, a, b, c, gnd, cell, h, d;
+} alien;
+extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3];
+#define F_PLATE 1                                            /* nothing gets through the front */
+#define F_FLY   2
+#define F_HEAVY 4
+#define F_GHOST 8                                            /* can't be hit now */
+#define F_BOSS  16
+#define F_MACH  32
+#define F_HID   64
+#define F_FIX   128                                          /* stays where it is */
+#define K_PART 200                                           /* a part of a giant: only a place to hit */
+
+/* ---------------------------------------------------------------- shots */
+#define NB 16
+enum { B_NONE, B_TRACE, B_PELLET, B_SHARD, B_FLAME, B_FROST, B_ROCKET, B_SAW, B_PATCH };
+typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own, hits, a, last, tile, at, ev; } bullet;
+extern bullet __at(0xC600) bu[NB];
+#define NS 32
+enum { SH_NONE, SH_DROP, SH_FALL, SH_BLUE, SH_GOLD };         /* fall: heavy, comes down in a curve; gold: called off, it flies to the soldiers and charges the skyfire. +8: it has been near a soldier */
+typedef struct { u8 k, t; i8 vx; u16 x; i8 vy; u16 y; } shot;
+extern shot __at(0xC480) sh[NS]; extern u8 __at(0xC580) box[4]; extern u8 __at(0xC590) shl[NS];
+#define NF 14
+enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_ZAP, X_BOOM, X_DUST };
+typedef struct { u8 k, x, y, t, a, p, q, m; } effect;
+extern effect __at(0xC300) fx[NF];
+#define NP 6
+enum { I_NONE, I_MED, I_CORE, I_HEART, I_LOG, I_CORES, I_GUN };
+typedef struct { u8 k, x, y, t, a, vy, cell, tile; } item;     /* a: which weapon, or which log */
+extern item it[NP];
+extern u16 cores, owned, kills, secs; extern u32 score; extern u8 logs, marks[N_WPN], diff, hard;
+
+extern u8 wx_dx, wx_dy, wx_t, wx_a, wx_n, weather; void weather_draw(void);
+extern u8 it_n, big_n, bu_sp; void fx_draw(void); void fx_clear(void); u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a);
+void soldiers_init(void) BANKED; void soldiers_step(void) BANKED; void soldier_hurt(u8 i, u8 dmg, u8 right) BANKED; void soldiers_place(u8 x, u8 y) BANKED;
+void bullets_step(void) BANKED; void shoot_gun(soldier *m, u8 i) BANKED; void blast(u8 x, u8 y, u8 r, u8 dmg) BANKED;
+void aliens_step(void) BANKED; void aliens_clear(void) BANKED; u8 alien_new(u8 kind, u8 x, u8 y, u8 arg) BANKED; void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED; void alien_gone(u8 i) BANKED;
+#define H_FIRE 1
+#define H_COLD 2
+#define H_ZAP  4
+#define H_PUSH 8
+#define H_HAND 16
+#define H_BLAST 32
+#define H_SHATTER 64
+#define H_ALL  128                                           /* plates don't help */
+u8 item_new(u8 k, u8 x, u8 y, u8 a) BANKED; void items_step(void) BANKED;
+/* shots of the aliens, storms, the skyfire: src/storm.c */
+#define CH_FULL 240
+#define NSTORM 21
+typedef struct { u8 on; u16 left; struct { u8 a, s, c, n; } l[2]; } storm_t;
+extern storm_t sto; extern u8 charge, gold_n, sky_t, sky_x, sky_y, near_t, capt; void shoot(u8 k, u8 x, u8 y, u8 ang, u8 v) BANKED; void shots_step(void) BANKED;
+void gain(u8 n); void gold(u8 x, u8 y, u8 r) BANKED; void strike(u8 x, u8 y) BANKED; void storm_begin(u8 n, u16 t) BANKED; void storm_run(u8 x, u8 y) BANKED; void storm_step(void) BANKED; void storm_clear(void) BANKED; void captain_new(u8 i) BANKED; void captain_dead(u8 x, u8 y) BANKED;
+u8 scan(u8 x, u8 y); u8 cell_get(u8 n); void cell_free(u8 c, u8 n); extern u8 cells[40];
+void copy32(const void *from, void *to); void bullets_fly(void); void shots_fly(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);
+extern u8 sh_ev, bu_ev, rot, shx, shy; extern u8 __at(0xFFD0) shot_look[10];
+
+/* ---------------------------------------------------------------- the place */
+extern u16 cam, cam_end; extern u8 camx, camy, stage, stop_t, slow_t, shake, light_st, light_t, gmode, goal, tide, up_;      /* cam: how far the screen has come; cam_end: how far it may */
+void stage_load(u8 n) BANKED; void level_step(void) BANKED; void level_show(void) BANKED; void level_begin(u8 seg) BANKED; void light(u8 st) BANKED; void flash(u8 st, u8 t); void quake(u8 n); void colours(const u8 *c) BANKED;
+enum { G_GO, G_HOLD, G_CAPT, G_BOSS, G_WIN, G_DEAD, G_QUIT, G_EXIT }; extern u8 gst;
+extern u8 chk_seg;
+/* ---------------------------------------------------------------- giants */
+extern u8 bo_on, boss_bar, bo_x, bo_y; extern i16 bo_hp, bo_max; void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 how) BANKED; void film_step(void) BANKED;
+extern u8 mk_n, mk_x[6], mk_y[6], mk_t[6];
+
+void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(u8 n, u8 t) BANKED; void points(u8 n) BANKED;
+void fade_out(void) BANKED; void fade_in(void) BANKED; void play(void) BANKED;
+enum { Y_NONE, Y_STAGE1, Y_STAGE2, Y_STAGE3, Y_STAGE4, Y_STAGE5, Y_STAGE6, Y_STAGE7, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_HOLD, Y_CLEAR, Y_GO, Y_CAPTAIN, Y_CHECK, Y_PATCHED, Y_STRONGER, Y_LOG, Y_CORES, Y_RELOAD, Y_PERFECT, Y_SKYFIRE, Y_FULL, Y_LOST, Y_RUN, Y_G0, Y_G1, Y_G2, Y_G3, Y_G4, Y_G5, Y_G6, Y_G7, Y_H1, Y_H2, Y_H3, Y_H4, Y_H5, Y_H6, Y_H7, Y_H8, Y_H9, Y_H10, Y_TIDE, Y_STORM };
+void snd_tick(void);
