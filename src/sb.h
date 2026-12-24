@@ -140,7 +140,7 @@ u8 item_new(u8 k, u8 x, u8 y, u8 a) BANKED; void items_step(void) BANKED;
 typedef struct { u8 on; u16 left; struct { u8 a, s, c, n; } l[2]; } storm_t;
 extern storm_t sto; extern u8 charge, gold_n, sky_t, sky_x, sky_y, near_t, capt; void shoot(u8 k, u8 x, u8 y, u8 ang, u8 v) BANKED; void shots_step(void) BANKED;
 void gain(u8 n); void gold(u8 x, u8 y, u8 r) BANKED; void strike(u8 x, u8 y) BANKED; void storm_begin(u8 n, u16 t) BANKED; void storm_run(u8 x, u8 y) BANKED; void storm_step(void) BANKED; void storm_clear(void) BANKED; void captain_new(u8 i) BANKED; void captain_dead(u8 x, u8 y) BANKED;
-u8 scan(u8 x, u8 y); u8 cell_get(u8 n); void cell_free(u8 c, u8 n); extern u8 cells[40];
+u8 scan(u8 x, u8 y); u8 cell_get(u8 n); u8 cell_big(void); void cell_free(u8 c, u8 n); extern u8 cells[40];
 void copy32(const void *from, void *to); void bullets_fly(void); void shots_fly(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);
 extern u8 sh_ev, bu_ev, rot, shx, shy; extern u8 __at(0xFFD0) shot_look[10];
 

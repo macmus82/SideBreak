@@ -47,7 +47,7 @@ FN void fx_show(void) {                                   /* big blasts: their p
     if (f->k != X_BOOM) continue;
     x = f->x-shx+4; y = f->y-shy+8; c = f->t >> 2;
     if (c == 8) { if (f->a > 1) { cell_free(boom_c[f->a-2], 8); boom_c[f->a-2] = 255; } f->k = 0; big_n--; continue; }
-    if (!f->t) { f->a = 1; for (r = 0; r != 2; r++) if (boom_c[r] == 255) { boom_c[r] = cell_get(8); if (boom_c[r] != 255) f->a = r+2; break; } }
+    if (!f->t) { f->a = 1; for (r = 0; r != 2; r++) if (boom_c[r] == 255) { boom_c[r] = cell_big(); if (boom_c[r] != 255) f->a = r+2; break; } }
     if (f->a == 1) { if (f->t < 14) { r = f->t < 7 ? T_FLAME2 : T_FLAME3; pair(y, x-4, r, 3); k = f->t >> 1; pair(y-k, x-10-k, r, 3); pair(y-3, x+3+k, r, 3); } f->t++; continue; }
     if (!(f->t & 3)) { if (vq_left < 19) continue; vq(ART(BOOM)+((u16)c << 8), 0x8001+((u16)boom_c[f->a-2] << 5), 16); }
     f->t++; if (x > 188 || y > 176) continue;
@@ -58,7 +58,7 @@ static u8 sky_up, sky_c;                                     /* the beam: 0 not 
 void boom_reset(void) BANKED { boom_c[0] = boom_c[1] = 255; sky_up = 0; }
 FN void sky_show(void) {
   u8 x, y, t, a, c;
-  if (!sky_up) { if (vq_left < 19) return; sky_c = cell_get(8); if (sky_c == 255) return; vq(ART(BEAM), 0x8001+((u16)sky_c << 5), 16); sky_up = 1; return; }
+  if (!sky_up) { if (vq_left < 19) return; sky_c = cell_big(); if (sky_c == 255) return; vq(ART(BEAM), 0x8001+((u16)sky_c << 5), 16); sky_up = 1; return; }
   sky_up = 2; x = sky_x-shx; y = sky_y-shy+20; if (x > 200) return; c = sky_c << 1; t = c+(tick & 4); a = tick & 2 ? 0x2C : 12;
   if (sky_t < 12 && (tick & 2)) return; if (sky_t > 126) y = (140-sky_t) << 3 < y ? (140-sky_t) << 3 : y;
   else { spr(y-8, x-8, c+8, 12); spr(y-8, x, c+10, 12); spr(y-8, x+8, c+12, 12); spr(y-8, x+16, c+14, 12); if (y < 16) return; y -= 16; }

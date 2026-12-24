@@ -30,6 +30,11 @@ static const u8 dec[256] = { 255,255,255,255,32,255,255,255,255,255,15,255,255,2
 void sio_isr(void) __naked NONBANKED {
   __asm
     push af
+    ldh a, (_IE_REG + 0)   ; the lines of the picture must not wait for the cable, everything else must
+    push af
+    ld a, #0x02
+    ldh (_IE_REG + 0), a
+    ei
     ldh a, (_SB_REG + 0)   ; most of the time: nothing new there, and nothing new here
     cp #0x04
     jr nz, 1$
@@ -52,6 +57,9 @@ void sio_isr(void) __naked NONBANKED {
     ld a, #0x80
     ldh (_SC_REG + 0), a
 2$:
+    di
+    pop af
+    ldh (_IE_REG + 0), a
     pop af
     reti
 1$:
@@ -190,6 +198,9 @@ void sio_isr(void) __naked NONBANKED {
     pop hl
     pop de
     pop bc
+    di
+    pop af
+    ldh (_IE_REG + 0), a
     pop af
     reti
   __endasm;
@@ -209,7 +220,7 @@ static u8 swap_(u8 v) NONBANKED { push(v, 0); return pop(); }
 /* from here on alone. In the middle of a room the partner becomes the one who waits */
 void link_stop(void) NONBANKED {
   soldier *o = pl+(cur^1);
-  set_interrupts(VBL_IFLAG | TIM_IFLAG); SC_REG = 0; lk_on = lk_clock = 0; TMA_REG = 128;
+  set_interrupts(VBL_IFLAG | LCD_IFLAG | TIM_IFLAG); SC_REG = 0; lk_on = lk_clock = 0; TMA_REG = 128;
   pad[0] = pad[me]; pad0[0] = pad0[me]; hit[0] = hit[1] = let[0] = let[1] = pad[1] = pad0[1] = 0; me = 0;
   if (co) { co = 0; pl[0].in = pl[1].in = 0; if (o->act != A_OUT) { o->act = A_OUT; o->t = 0; } lead = cur; if (lk_lost) { lk_why = lk_lost; say(Y_LOST, 200); } }
 }
@@ -224,7 +235,7 @@ u8 link_try(void) NONBANKED {
 met:
   tq_w = tq_r = rq_w = rq_r = 0; lk_label = 0; lk_has = lk_lost = lk_bad = lk_half = 0; lk_cur = lk_prev = SB_REG = code[IDLE]; lk_sent = 255;
   if (lk_clock) { lk_clock = 0; SC_REG = 0; wait(8); IF_REG &= ~SIO_IFLAG; TMA_REG = 192; lk_clock = 1; } else { IF_REG &= ~SIO_IFLAG; SC_REG = 0x80; }
-  set_interrupts(VBL_IFLAG | TIM_IFLAG | SIO_IFLAG); lk_on = 0;
+  set_interrupts(VBL_IFLAG | LCD_IFLAG | TIM_IFLAG | SIO_IFLAG); lk_on = 0;
   v = swap_(0xB2); if (lk_lost || v != 0xB2) { link_stop(); return 0; }                                             /* the same game on the other side? */
   rs ^= vrs ^ ((u16)DIV_REG << 8); if (!rs) rs = 1;
   v = swap_((u8)rs); if (me) rs = (rs & 0xFF00) | v; v = swap_(rs >> 8); if (me) rs = (rs & 0xFF) | (u16)v << 8;

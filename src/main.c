@@ -464,7 +464,9 @@ u8 leech;                                              /* kills until somebody f
 void gain(u8 n) NONBANKED { if (charge == CH_FULL) return; n += (n >> 1)*boon[BN_SKY]; if (n >= CH_FULL-charge) { charge = CH_FULL; sfx(S_FULL); say(Y_FULL, 150); } else charge += n; }
 void fx_clear(void) NONBANKED { memset(fx, 0, sizeof(effect)*NF); big_n = 0; }
 u8 cells[40];                                         /* pieces of video memory for aliens, big blasts and weapons on the ground */
-u8 cell_get(u8 n) NONBANKED { u8 i, k = 0; for (i = 0; i != N_CELLS; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }
+/* with two consoles the last eight are for the blasts and the beam alone: those come and go with the pictures, and the game must not notice */
+u8 cell_get(u8 n) NONBANKED { u8 i, k = 0, m = co ? N_CELLS-8 : N_CELLS; for (i = 0; i != m; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }
+u8 cell_big(void) NONBANKED { u8 i; if (!co) return cell_get(8); if (cells[N_CELLS-8]) return 255; for (i = N_CELLS-8; i != N_CELLS; i++) cells[i] = 1; return N_CELLS-8; }
 void cell_free(u8 c, u8 n) NONBANKED { while (n) { cells[c] = 0; c++; n--; } }
 void flash(u8 st, u8 t) NONBANKED { if (!(opt & O_FLASH) && st < 5) return; light_st = st; light_t = t; }
 void quake(u8 n) NONBANKED { if (shake < n && (opt & O_SHAKE)) shake = n; }

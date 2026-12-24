@@ -46,7 +46,7 @@ FN u8 run(void) {
 FN void ready_(void) { hud_init(); light(0); mus_go(); fade_in(); due = frames+1; }
 FN void stage_in(u8 seg) { level_begin(seg); soldiers_init(); soldiers_place(camx+36, 96); ready_(); }
 FN void heal(u8 n) { u8 i; for (i = 0; i != 2; i++) { pl[i].hp = pl[i].hp+n > pl[i].hpmax ? pl[i].hpmax : pl[i].hp+n; pl[i].mk = marks[pl[i].wpn] > pl[i].mk ? marks[pl[i].wpn] : pl[i].mk; } }
-FN u8 duel(u8 n) { u8 r; song_ = n == 6 ? M_FINAL : n & 1 ? M_BOSS2 : M_BOSS1; boss_start(n); soldiers_init(); soldiers_place(30, 96); ready_(); r = run(); fade_out(); bo_on = 0; boss_bar = 0; song(0); return r; }
+FN u8 duel(u8 n) { u8 r; stage = n; song_ = n == 6 ? M_FINAL : n & 1 ? M_BOSS2 : M_BOSS1; boss_start(n); soldiers_init(); soldiers_place(30, 96); ready_(); r = run(); fade_out(); bo_on = 0; boss_bar = 0; song(0); return r; }
 FN void keep(void) { u8 i; for (i = 0; i != 2; i++) { sv.wpn[i] = pl[i].wpn; sv.hpmax[i] = pl[i].hpmax; } sv.cur = cur; memcpy(sv.marks, marks, 8); memcpy(sv.boon, boon, N_BOON); sv.cores = cores; sv.owned = owned; sv.secs = secs; sv.kills = kills; sv.score = score; sv.diff = diff; sv.deaths = deaths; rec.logs |= logs; }
 /* a stage and its giant, as often as it takes. 1: done, 0: given up */
 FN u8 stage_go(u8 n, u8 seg) {
@@ -67,7 +67,7 @@ FN void fresh(void) {
   u8 i; memset(pl, 0, sizeof pl); memset(marks, 0, 8); memset(boon, 0, N_BOON); cores = 0; owned = 3; secs = 0; kills = 0; deaths = 0; charge = 60; depth = 0; cur = 0; hard = diff; logs = rec.logs; score_set(0);
   pl[0].hpmax = 5; pl[1].hpmax = 4; if (!diff) { pl[0].hpmax++; pl[1].hpmax++; } pl[1].wpn = W_BREACH; for (i = 0; i != 2; i++) pl[i].hp = pl[i].hpmax; lead = 0; sv.seg = 0; sv.deaths = 0;
 }
-FN void back(void) { u8 i; fresh(); for (i = 0; i != 2; i++) { pl[i].wpn = sv.wpn[i] & 7; pl[i].hpmax = pl[i].hp = sv.hpmax[i]; } cur = sv.cur & 1; memcpy(marks, sv.marks, 8); memcpy(boon, sv.boon, N_BOON); cores = sv.cores; owned = sv.owned | 3; secs = sv.secs; kills = sv.kills; deaths = sv.deaths; score_set(sv.score); for (i = 0; i != 2; i++) pl[i].mk = marks[pl[i].wpn]; }
+FN void back(void) { u8 i, g = sv.seg, d = sv.deaths; fresh(); sv.seg = g; sv.deaths = d; for (i = 0; i != 2; i++) { pl[i].wpn = sv.wpn[i] & 7; pl[i].hpmax = pl[i].hp = sv.hpmax[i]; } cur = sv.cur & 1; memcpy(marks, sv.marks, 8); memcpy(boon, sv.boon, N_BOON); cores = sv.cores; owned = sv.owned | 3; secs = sv.secs; kills = sv.kills; deaths = sv.deaths; score_set(sv.score); for (i = 0; i != 2; i++) pl[i].mk = marks[pl[i].wpn]; }
 FN void endings(void) {
   u8 good; good = (logs & 127) == 127; song(M_ENDING); if (good) { ui_story(PIC_BOTH, PIC_DAWN2); } else if (cur) { ui_story(PIC_HOLD2, PIC_HOLD2); ui_story(PIC_DAWN3, PIC_DAWN3); } else ui_story(PIC_HOLD, PIC_DAWN1);
   if (!mission) { sv.stage = 0; save_game(); } ui_result(0, good);

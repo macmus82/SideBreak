@@ -20,7 +20,7 @@ void ui_rank(u16 t) BANKED {
 }
 /* ---------------------------------------------------------------- one of three */
 static const char *const bn_n[N_BOON] = { "MEDKIT", "HOT LOADS", "HEAT SINK", "LEECH ROUNDS", "BEACON", "THRUSTERS", "SCAVENGER", "QUICK HANDS", "GHOST STEP", "LAST BREATH" };
-static const char *const bn_t[N_BOON] = { "+1 health", "Shots hit harder", "Cooler guns", "Kills heal", "Skyfire sooner", "Extra air move", "More to find", "Wider blue mark", "Safe for longer", "At 1 health: x2" };
+static const char *const bn_t[N_BOON] = { "+1 health", "Harder shots", "Cooler guns", "Kills heal", "Skyfire sooner", "Extra air move", "More to find", "Wider blue mark", "Safe for longer", "At 1 health: x2" };
 static const u8 bn_m[N_BOON] = { 3, 3, 3, 3, 3, 2, 2, 2, 2, 1 };
 void ui_boon(void) BANKED {
   u8 c[3], i, k, n = 0, s = 1; static const u16 ic[4] = { 0x0C41, 0x3DA4, 0x1E9F, 0x6FBF };

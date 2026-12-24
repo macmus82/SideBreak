@@ -102,17 +102,21 @@ static const u8 wave_k[7][6] = {
   { K_MITE, K_HOUND, K_HUSK, K_HOUND, K_MITE, K_WASP }, { K_GUARD, K_GUARD, K_SHIELDER, K_DRONE, K_MITE, K_SAPPER }, { K_WASP, K_LEAPER, K_SLAG, K_WASP, K_LEAPER, K_SLAG },
   { K_GUARD, K_DRONE, K_LEAPER, K_SHIELDER, K_WASP, K_RAM }, { K_STALKER, K_HUSK, K_SNAPPER, K_STALKER, K_BRUTE, K_HUSK }, { K_HOUND, K_LEAPER, K_BORER, K_PUFFER, K_PRIEST, K_LEAPER }, { K_BRUTE, K_STALKER, K_LEAPER, K_PRIEST, K_BORER, K_HOUND } };
 /* ---------------------------------------------------------------- waves: the way on is shut until they are dead */
+static u16 idle;                                             /* how long nobody has been seen */
+FN u8 top_of(u8 x) { u8 y = 104; while (y > 40 && cell(x, y-1) & C_WALL) y -= 8; return y; }      /* never inside a step of the ground */
 FN void wave(void) {
-  u8 n = 2+(stage >> 1)+hard+co, k; const u8 *w = wave_k[stage];
+  u8 n = 2+(stage >> 1)+hard+co, k, l; const u8 *w = wave_k[stage]; idle = 0;
   if (hold_k == G_CAPT) n = waves == 1 ? 1 : 2+hard; if (n > 5) n = 5;
-  while (n) { k = w[rndn(6)]; if (hold_k == G_CAPT && waves == 1) { k = hold_a; queue(k, camx+170, 104, 0); hold_n = 1; return; } queue(k, camx+168+(n << 2), k == K_WASP || k == K_DRONE || k == K_PUFFER ? 40+rndn(30) : 104, (n & 1) && k != K_GUARD && k != K_SHIELDER ? 0x80 : 0); n--; }
+  while (n) { k = w[rndn(6)]; if (hold_k == G_CAPT && waves == 1) { k = hold_a; queue(k, camx+170, top_of(camx+170), 0); hold_n = 1; return; } l = (n & 1) && k != K_GUARD && k != K_SHIELDER ? 0x80 : 0; queue(k, camx+168+(n << 2), k == K_WASP || k == K_DRONE || k == K_PUFFER ? 40+rndn(30) : top_of(l ? camx-12 : camx+168+(n << 2)), l); n--; }
 }
 FN void hold(void) {
-  u8 i;
+  u8 i, n, s; alien *a;
   if (gst == G_GO) { if (cam != hold_at) return; gst = hold_k; waves = hold_k == G_CAPT ? 2 : 3; hold_t = 40; say(Y_HOLD, 120); sfx(S_WARN); return; }
   if (hold_t) { hold_t--; if (!hold_t) { waves--; wave(); } return; }
   if (hold_n && !wq_n) { for (i = 0; i != NE; i++) if (en[i].kind == hold_a && en[i].st == 250) { captain_new(i); hold_n = 0; break; } }
-  if (en_n || wq_n) return;
+  if (wq_n) return; idle++;
+  for (i = n = 0, a = en; i != NE; i++, a++) if (a->kind) { s = SCRX(((u8 *)&a->x)[1]); if (s < 158) { n++; if (!(a->flags & F_HID)) idle = 0; } else if (!(a->flags & F_FIX) && a->kind != K_CAPSULE) n++; }      /* what grows beyond the edge doesn't count */
+  if (n && idle < 300) return;                               /* whoever can't get here is not waited for */
   if (waves) { hold_t = 30; return; }
   gst = G_GO; hold_at = 0xFFFF; cam_end = 0xFFFF; goal = 180; sfx(S_CLEAR); say(Y_GO, 100); gain(30);
 }

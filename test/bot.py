@@ -63,8 +63,72 @@ def tryall(cm, cx, cy, px, py, vy, gnd, run, S, E, M, goal, up, T, wide, tide, l
     return out
 
 
+# ways to get from one place to stand on to another: direction, frames A is held, frames before steering begins, frame of the ram in the air (0: none)
+WAYS = np.array([(d, 0, 0, 0) for d in (1, -1)]+[(d, j, w, a) for d in (1, -1) for j in (3, 9, 16) for w in (0, 9, 17) for a in (0, 14, 24)], np.int64)
+@njit(cache=True)
+def ride(cm, cx, cy, x, y, way, rv, tide, vey):
+    """the soldier's own arithmetic (src/soldier.c) for one way: where it ends (8.8) and how long it takes; ok = 0: fell"""
+    d, j, w, a = way; vx = 0; vy = 0; g = True; dash = 0; used = False
+    if j: vy = -0x42A; g = False
+    for t in range(1, 110):
+        want = d*rv if (j == 0 or t > w) else 0
+        if a and t == a and not used and not g: dash = 16; used = True; vx = d*0x340; vy = 0
+        if dash:
+            dash -= 1
+            if dash == 0: vx = vx//2; vy = 0
+        else:
+            by = 0x48 if g else 0x20; e = want-vx; vx = vx+by if e > by else vx-by if e < -by else want
+            if vy < 0x400: vy += 0x31 if vy < 0 and t < j else 0x4A
+            vy = min(vy, 0x400)
+            if vy < -0x180 and t >= j: vy += 0x60
+        nx = x+vx; q = (nx >> 8)+4*(1 if vx > 0 else -1); yy = y >> 8
+        if vx and 8 <= (nx >> 8) <= 152 and not ((solid(cm, cx, cy, q, yy-9) | solid(cm, cx, cy, q, yy-21)) & 1):
+            if solid(cm, cx, cy, q, yy-1) & 1:
+                if g and not solid(cm, cx, cy, x >> 8, yy-29) & 1: y = ((((yy+cy)-1) & ~7)-cy) << 8; x = nx
+                else: vx = 0
+            else: x = nx
+        else: vx = 0
+        xx = x >> 8; ny = y+vy
+        if dash: pass
+        elif vy < 0:
+            if (solid(cm, cx, cy, xx-2, (y >> 8)-21) | solid(cm, cx, cy, xx+2, (y >> 8)-21)) & 1: vy = 0
+            else: y = ny
+            g = False
+        else:
+            c = solid(cm, cx, cy, xx-3, ny >> 8) | solid(cm, cx, cy, xx+3, ny >> 8)
+            if (c & 1) or ((c & 2) and (ny >> 8)-(y >> 8) >= (((ny >> 8)+cy) & 7)): y = ((((ny >> 8)+cy) & ~7)-cy) << 8; vy = 0; g = True
+            else: y = ny; g = False
+        if (y >> 8) > tide or solid(cm, cx, cy, xx, (y >> 8)-2) & 4: return x, y, t, 0
+        if g and (j or t >= 6): return x, y, t, 1
+    return x, y, t, 0
+@njit(cache=True)
+def route(cm, cx, cy, px, py, rv, tide, up, vey):
+    """the quickest way over what can be seen -> number of the first step to take, how good the end is"""
+    W = 40; H = 22; INF = 10**9; cost = np.full((H, W), INF); first = np.full((H, W), -1); done = np.zeros((H, W), np.bool_); best = -1e9; bf = -1; X = np.zeros((H, W), np.int64); Y = np.zeros((H, W), np.int64)
+    a, b = (py+cy >> 3 & 31), px >> 2; r0 = py >> 3
+    if not (0 <= r0 < H and 0 <= b < W): return -1, -1e9
+    cost[r0, b] = 0; X[r0, b] = px << 8; Y[r0, b] = py << 8
+    while True:
+        m = INF; r = c = -1
+        for i in range(H):
+            for k in range(W):
+                if not done[i, k] and cost[i, k] < m: m = cost[i, k]; r = i; c = k
+        if r < 0: break
+        done[r, c] = True; sc = (-(Y[r, c] >> 8)*3. if up else (X[r, c] >> 8)*3.)-m*.12
+        if sc > best: best = sc; bf = first[r, c]
+        for n in range(len(WAYS)):
+            if WAYS[n, 3] and vey: continue
+            x, y, t, ok = ride(cm, cx, cy, X[r, c], Y[r, c], WAYS[n], rv, tide, vey)
+            if not ok: continue
+            i = y >> 11; k = x >> 10
+            if not (0 <= i < H and 0 <= k < W): continue
+            q = m+t+(8 if WAYS[n, 1] else 0)+(25 if WAYS[n, 3] else 0)
+            if q < cost[i, k]: cost[i, k] = q; first[i, k] = n if first[r, c] < 0 else first[r, c]; X[i, k] = x; Y[i, k] = y
+    return bf, best
+
+
 class Bot:
-    def __init__(s, g, skill=0): s.g = g; s.skill = skill; s.a = 0; s.t = 0; s.plan = 0; s.keys = set(); s.hist = []; s.last = 0; s.stuck = 0; s.px = 0; s.tap = 0; s.side = 1; s.goal_x = None
+    def __init__(s, g, skill=0): s.g = g; s.skill = skill; s.a = 0; s.t = 0; s.plan = 0; s.keys = set(); s.hist = []; s.last = 0; s.stuck = 0; s.px = 0; s.tap = 0; s.side = 1; s.way = None; s.wt = 0; s.lastcam = 0; s.still = 0; s.routes = 0
     def ram(s, a, n): return np.ctypeslib.as_array(s.g.ram, (0x2000,))[a-0xC000:a-0xC000+n].copy()
     def see(s):
         g = s.g; cx, cy = g.get('camx'), g.get('camy'); rel = lambda v, c: ((v-c) & 255)-(256 if ((v-c) & 255) > 215 else 0); cur = g.get('cur'); me = {f: g.get('pl', cur, f) for f in 'x y vy act gnd wpn heat jam rl air hp inv dir sel'.split()}
@@ -73,10 +137,11 @@ class Bot:
         q = s.ram(0xC480, 256).reshape(32, 8)
         for r in q:
             if r[0] and not r[0] & 4: S.append((rel(int(r[4]), cx), rel(int(r[7]), cy) if int(r[7]) < 250 else 0, (int(r[2])-(256 if r[2] > 127 else 0))/16., (int(r[5])-(256 if r[5] > 127 else 0))/16.))
-        s.S = np.array(S, float).reshape(-1, 4); E = []; ex, ey, er, eh = (s.ram(a, 16) for a in (0xC400, 0xC410, 0xC420, 0xC430)); en = s.ram(0xC700, 384).reshape(12, 32)
+        s.S = np.array(S, float).reshape(-1, 4); E = []; ex, ey, er, eh = (s.ram(a, 16).astype(int) for a in (0xC400, 0xC410, 0xC420, 0xC430)); en = s.ram(0xC700, 384).reshape(12, 32)
+        s.old = (getattr(s, 'old', [])+[(ex, ey)])[-5:]; ox, oy = s.old[0]; m = max(1, len(s.old)-1); sg = lambda v: ((int(v)+128) & 255)-128
         for i in range(12):
-            if er[i] and en[i][0]: vx = int(en[i][8]); vy = int(en[i][9]); part = en[i][0] == 200; E.append((rel(int(ex[i]), cx), rel(int(ey[i]), cy), er[i], eh[i], 0 if part else (vx-(256 if vx > 127 else 0))/16., 0 if part or not en[i][17] & 2 else (vy-(256 if vy > 127 else 0))/16., 1.))
-        s.E = np.array(E, float).reshape(-1, 7)
+            if er[i] and en[i][0]: vx = int(en[i][8]); vy = int(en[i][9]); part = en[i][0] == 200; E.append((rel(int(ex[i]), cx), rel(int(ey[i]), cy), er[i], eh[i], sg(ex[i]-ox[i])/m if part and abs(sg(ex[i]-ox[i])) < 24 else 0 if part else (vx-(256 if vx > 127 else 0))/16., sg(ey[i]-oy[i])/m if part and abs(sg(ey[i]-oy[i])) < 24 else 0 if part or not en[i][17] & 2 else (vy-(256 if vy > 127 else 0))/16., 1., en[i][0]))
+        s.E = np.array(E, float).reshape(-1, 8)
     def aim(s):
         """direction keys for the best shot from here, or None"""
         best = None
@@ -93,9 +158,11 @@ class Bot:
         return best and best[1]
     def think(s):
         s.see(); g = s.g; me = s.me; s.t += 1; act = me['act']
-        if s.gst > 5 or act > 7: return set()
+        if s.gst in (4, 5, 6) or act > 7: return set()
         if s.skill: s.hist.append((s.S, s.E)); S, E = s.hist[0]; s.hist = s.hist[-s.skill:]
         else: S, E = s.S, s.E
+        r = s.travel()
+        if r is not None: return r
         goal = 1 if s.gst in (0, 7) else 0; run = 1.22 if s.cur == 0 else 1.375
         if s.up: goal = 2
         near = E[(np.abs(E[:, 0]-s.x) < 74) & (E[:, 0] < 170)] if len(E) else E
@@ -130,6 +197,32 @@ class Bot:
         elif me['hp'] == 1 and g.get('pl', s.cur ^ 1, 'hp') > 2 and not g.get('pl', s.cur, 'swap') and me['sel'] == 0 and g.get('charge') < 240: s.tap = 6
         s.stuck = s.stuck+1 if abs(s.x-s.px) < .5 and goal else 0; s.px = s.x if s.stuck < 2 else s.px
         return k
+    def travel(s):
+        """when the screen has not moved for a while: follow the route"""
+        g = s.g; me = s.me; cam = g.get('cam')+256*g.get('cam', 1)
+        if abs(cam-s.lastcam) > 7: s.lastcam = cam; s.still = 0
+        elif s.gst in (0, 7): s.still += 1
+        rv = 0x138 if s.cur == 0 else 0x160
+        if s.gst == 7 and not s.up and s.x > 118 and me['act'] < 2: s.way = None; s.last = s.t % 40 < 12; return {'r', 'b'} | ({'a'} if s.last else set())
+        if s.way is None:
+            if s.gst not in (0, 7) or s.boss or not me['gnd'] or me['act'] > 1 or me['jam'] or s.still < (50 if s.up else 110) or s.still % 700 > 600: return None
+            tide = min(148, g.get('tide')-2) if s.up else 146; n, b = route(s.cm, s.cx, s.cy, s.x, s.y, rv, tide, bool(s.up), s.cur == 1)
+            if n < 0: return None
+            s.way = WAYS[n]; s.wt = 0; s.routes += 1
+        d, j, w, a = (int(v) for v in s.way); s.wt += 1; k = set()
+        if s.wt > 1 and me['act'] > 5: s.way = None; return None
+        if j and s.wt == 1 and s.last: s.wt = 0; s.last = False; return set()
+        if j == 0: k = {'r' if d > 0 else 'l'}; end = s.wt >= 6
+        else:
+            if s.wt <= j: k.add('a')
+            if s.wt > w: k.add('r' if d > 0 else 'l')
+            if a and s.wt >= a and s.wt < a+3 and not me['gnd']: k.add('a')
+            end = s.wt > 3 and me['gnd']
+        if s.wt % 4 < 3: k.add('b')
+        q = s.aim()
+        if q and 'u' in q and s.wt > w: k.add('u')
+        if end or s.wt > 110: s.way = None
+        s.last = 'a' in k; return k
     def climb(s, v):
         """upwards: which ledge next, and from where to jump"""
         fx = s.x; row = lambda y: int(y+s.cy) >> 3 & 31; m = s.cm.reshape(32, 32); y0 = s.y; best = None

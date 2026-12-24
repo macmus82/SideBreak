@@ -212,7 +212,7 @@ void aliens_step(void) BANKED {
     if (e->cold && (tick & 1)) e->cold--;
     if (e->cold > 90) { if (e->cold < 94) e->cold = 0; f = 1; if (!(e->flags & F_FLY)) { e->vx = 0; move_(); } }
     else if (e->stun) { e->stun--; f = 1; }
-    else if (!e->cold || (tick & 1)) { think(); if (died) continue; move_(); if (kd[e->kind-1].dmg && !(e->flags & F_HID) && ((tick ^ i) & 1)) bite(); }
+    else if (!e->cold || (tick & 1)) { think(); if (died) continue; if ((u8)(gst-G_HOLD) < 2 && s > 148 && !(e->flags & F_FIX) && e->kind != K_CAPSULE) { if (s < 206) { if (e->vx > -12) e->vx = -12; } else if (s > 226 && e->vx < 12) e->vx = 12; } move_(); if (kd[e->kind-1].dmg && !(e->flags & F_HID) && ((tick ^ i) & 1)) bite(); }
     else f = 1;
     x = TX(e); y = TY(e); s = SCRX(x); ex[i] = x; ey[i] = e->kind == K_EYEBUD ? y-8 : y-e->h; eh[i] = e->h; er[i] = (e->flags & F_GHOST) || ((e->flags & F_HID) && e->kind != K_STALKER) || (s > 166 && s < 250) ? 0 : e->r;
     if (f) look = e->shown;
