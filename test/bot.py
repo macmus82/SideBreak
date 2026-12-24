@@ -163,6 +163,8 @@ class Bot:
         else: S, E = s.S, s.E
         r = s.travel()
         if r is not None: return r
+        r = s.brave()
+        if r is not None: return r
         goal = 1 if s.gst in (0, 7) else 0; run = 1.22 if s.cur == 0 else 1.375
         if s.up: goal = 2
         near = E[(np.abs(E[:, 0]-s.x) < 74) & (E[:, 0] < 170)] if len(E) else E
@@ -197,6 +199,16 @@ class Bot:
         elif me['hp'] == 1 and g.get('pl', s.cur ^ 1, 'hp') > 2 and not g.get('pl', s.cur, 'swap') and me['sel'] == 0 and g.get('charge') < 240: s.tap = 6
         s.stuck = s.stuck+1 if abs(s.x-s.px) < .5 and goal else 0; s.px = s.x if s.stuck < 2 else s.px
         return k
+    def brave(s):
+        """an ambush that doesn't end because everybody keeps their distance: go there, lie down, shoot"""
+        g = s.g; q = (g.get('kills'), g.get('kills', 1), s.gst)
+        if q != getattr(s, 'last_k', None) or s.gst not in (1, 2): s.last_k = q; s.quiet = 0; return None
+        s.quiet += 1
+        if s.quiet < 480 or s.quiet % 400 > 300 or not len(s.E) or s.me['act'] > 1 or s.me['jam'] or s.me['hp'] < 2: return None
+        i = int(np.abs(s.E[:, 0]-s.x).argmin()); dx = s.E[i, 0]-s.x; dy = s.E[i, 1]-(s.y-8); side = {'r' if dx > 0 else 'l'}; k = s.quiet % 60; s.last = False
+        if dy > 14 and s.me['gnd'] and k < 4: s.last = True; return {'d', 'a'} if k > 1 else {'d'}
+        if abs(dx) > 34: s.last = k in range(30, 42); return side | {'b'} | ({'a'} if s.last else set())
+        return side if k < 3 else {'d', 'b'} if dy > -8 else side | {'u', 'b'}
     def travel(s):
         """when the screen has not moved for a while: follow the route"""
         g = s.g; me = s.me; cam = g.get('cam')+256*g.get('cam', 1)
