@@ -58,8 +58,8 @@ class Eye:
             mine = [x for x in range(c, c+sz) if x in used]
             if not mine: continue
             s_ = KG[kd*8+6] << 5; r = VR(c, sz); u = 0
-            while u < 24 and rom[ART[kd-1]+u*s_:ART[kd-1]+u*s_+(sz << 5)] != r: u += 1
-            if u == 24: continue
+            while u < 40 and rom[ART[kd-1]+u*s_:ART[kd-1]+u*s_+(sz << 5)] != r: u += 1
+            if u == 40: continue
             nc = KG[kd*8+3]; nr = KG[kd*8+4]; pl = set()
             for x in mine:                                   # rows and columns; seen in a mirror when it looks the other way
                 for y, xx, t, at_ in used[x]: j = x-c; i, z = j % nc, j//nc; pl.add(((y-16*z) & 255, (xx-8*(nc-1-i if at_ & 0x20 else i)) & 255))

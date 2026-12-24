@@ -43,7 +43,7 @@ Who is in front at the end decides how it ends. Find all seven hidden logs and i
 | Hold SELECT | Stand still and aim |
 | B with a shot right in front of you | **Parry**: the shot flies back |
 | B near a big one that reels (a **B** floats over it) | **Rip**: leap at it and tear it apart |
-| START | Pause |
+| START | Pause. A there: how much blood there is |
 
 ## The guns
 
@@ -67,7 +67,7 @@ Three more badges have signs on them: **rapid fire** until you are hit, a **barr
 ## Who is in the way
 
 The company's soldiers guard the place, and there are more of them than aliens: about 50 posted in every stage, and more who run in from both sides.
-An ordinary one falls to a single shot, is thrown back and is gone with a puff. Each kind shows what it is about to do, shoots seldom, and its shots are slow enough to
+An ordinary one falls to a single shot, is thrown back, and stays where he lands. Each kind shows what it is about to do, shoots seldom, and its shots are slow enough to
 jump over.
 
 | | |
@@ -82,6 +82,28 @@ jump over.
 | The big ones | A machine gun: one burst at the height of your chest, then one along the ground |
 
 Behind them wait 17 kinds of aliens and machines.
+
+## Blood
+
+![The same moment with GORE off, BLOODY and BRUTAL; below, three more moments on BRUTAL](docs/img/gore.png)
+
+How much of it there is, you choose: press START and then A, at any time, or go to OPTIONS on the title screen. It stays on the cartridge.
+
+| GORE | |
+|---|---|
+| OFF | None at all. Whoever falls is gone with a puff |
+| BLOODY | How the game starts. Wounds bleed, blood sticks to walls and floors, bodies stay where they fell, and the blade can take a head |
+| BRUTAL | Much more of it, and people come apart |
+
+- **It stays.** Blood and bodies are painted into the ground itself, not drawn on top. So there is no limit to how much of it a screen can hold, and it is there until you have left it behind.
+- **It flows.** It comes in strokes, as the heart beats, weaker each time. Pools spread, run over the edge and drip on whatever is below. Step into one and you leave footprints,
+  and the more you fight up close, the redder your soldiers get.
+- **The weapon decides,** on BRUTAL. The laser cuts people in half: either the legs stay standing for a moment, or the upper half crawls on. The blade takes heads, and the body stands there
+  for a while. The spread gun takes a head or an arm from afar, and half the body or all of it up close. Rockets, grenades and bare hands leave only pieces. Who burns runs
+  around until he drops, and doesn't bleed, because fire closes a wound. Land on somebody who isn't quite dead and that's that.
+- **Machines don't bleed,** and neither do the first two giants. Everything that lives does.
+- **It is only a picture.** Nobody who is dead is in your way, and the bot below was hit about as often with each setting. With two consoles each player chooses for themselves; there, bodies
+  fall at once instead of staggering on.
 
 ## What it adds to the old run-and-guns
 
@@ -142,18 +164,18 @@ alone.
 
 `test/all.sh` runs everything below. It was run again and again, each time on a fixed game, until a whole round found nothing:
 
-- **Every picture.** 163,000 pictures from every stage and giant were compared with what they should be, on Normal and Hard: every point of the ground
-  with the map, and every tile and place of every figure, blast and badge with the art on the cartridge. More than a fifth of them with the ground shaking
+- **Every picture.** 179,000 pictures from every stage and giant were compared with what they should be, on Normal and Hard: every point of the ground
+  with the map, every spot of blood with what was painted, and every tile and place of every figure, blast and badge with the art on the cartridge. More than a fifth of them with the ground shaking
   all the time. None was wrong.
 - **Every move.** Every gun crosses the screen and hits, every badge does what it says, each kind of soldier in all seven stages, rip, parry, Overdrive, all eight weapon
-  links, the lives and the end of every giant: 57 of 57 do what they should.
+  links, the lives and the end of every giant: 64 of 64 do what they should. Among them each kind of death with each amount of blood, and changing the amount in the middle of a fight.
 - **Whole games.** A bot played six games from the title to an ending, with normal damage. It took 11 to 14 minutes each, on Normal and on Hard, and none had a game over.
-- **First try, three each.** Every stage and every giant three times on Normal and three times on Hard: the bot won all 84. On Normal a stage cost it four hits on average, on Hard
-  eight. In the version before this one it won 5 of 21 stages on Hard.
-- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 2 in 1000 on Normal, 3 to 4 in 1000 on Hard.
-- **Two consoles.** Twelve linked games, crystals up to 100 ppm apart: both sides stayed the same at every step that was compared.
+- **First try, nine each.** Every stage and every giant nine times on Normal and nine times on Hard, three of them with each amount of blood: the bot won all 252. On Normal a stage
+  cost it three to four hits on average, on Hard ten, and which amount of blood it was made no difference to speak of.
+- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 3 to 4 in 1000 without blood, 11 to 16 in 1000 with it.
+- **Two consoles.** Twelve linked games, crystals up to 100 ppm apart: both sides stayed the same at every step that was compared, though each had its own amount of blood.
 - **Saves.** The power was cut at each byte of a save: the old or the new game was always there.
-- **The Chromatic's core.** The opening of every stage and giant: nothing was drawn at a moment when the console would drop it.
+- **The Chromatic's core.** A few seconds from three places in every stage, and from every giant, up to BRUTAL: nothing was drawn at a moment when the console would drop it.
 
 What a bot can't say is whether it is fun, and it never gets nervous: a person will be hit more often. If something feels unfair, please open an issue.
 
@@ -176,9 +198,9 @@ The tests need the SameBoy core as a library: `test/sameboy_core/build.sh <SameB
 
 | Script | What it does |
 |---|---|
-| `test/all.sh` | everything below except the last one |
+| `test/all.sh` | everything below except the last one, with some blood and with all of it |
 | `test/moves.py` | every move, every gun, every kind of soldier and every giant's end, one at a time: does it do what it should? |
-| `test/ground.py` | compares every point of the ground on the screen with the map, picture by picture; `SHAKE=1` lets the ground shake all the time |
+| `test/ground.py` | compares every point of the ground on the screen with the map, picture by picture; `SHAKE=1` lets the ground shake all the time, `GORE=0`, `1` or `2` sets the blood |
 | `test/figures.py` | compares every figure, blast and badge with its art on the cartridge, picture by picture |
 | `test/camp.sh` | six whole games at once |
 | `test/war.py` | stages and giants, many at a time |

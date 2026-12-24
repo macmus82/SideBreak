@@ -258,9 +258,16 @@ class Bot:
             s.g.run(1)
             if stop and stop(): return i
         return n
-def start(stage=0, boss=0, seg=0, god=0, **v):
-    g = GB(boot=0)
-    for _ in range(230): g.set('dbg_stage', stage); g.set('dbg_boss', boss); g.set('dbg_seg', seg); g.set('dbg_god', god); [g.set(k, x) for k, x in v.items()]; g.run(1)
+def start(stage=0, boss=0, seg=0, god=0, gore=None, **v):
+    """gore: 0 none, 1 bloody, 2 brutal; left out, it is what GORE says, or that of a new cartridge"""
+    g = GB(boot=0); gore = os.environ.get('GORE') if gore is None else gore
+    def want(): g.set('dbg_stage', stage); g.set('dbg_boss', boss); g.set('dbg_seg', seg); g.set('dbg_god', god); [g.set(k, x) for k, x in v.items()]
+    for _ in range(230): want(); g.run(1)
+    if gore is not None:
+        for _ in range(200):                                 # the options have been read
+            if g.get('opt') == 7 and g.get('gore') == 1: break
+            want(); g.run(1)
+        g.set('opt', (39, 7, 23)[int(gore)]); g.set('gore', int(gore))
     return g
 if __name__ == '__main__':                                    # bot.py out.png stage seg boss frames every god
     a = sys.argv; st, sg, bo, n, ev, god = [int(x) for x in a[2:8]]; g = start(st, bo, sg, god); g.watch(); b = Bot(g); ims = []

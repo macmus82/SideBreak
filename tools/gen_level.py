@@ -3,7 +3,7 @@ exchanges those that have left the screen."""
 import importlib, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import crews, plans, themes, quant, skies, seam
+import crews, gore, plans, themes, quant, skies, seam
 from paint import Paint, tone
 from pack import cached
 CM = np.array([0, 1, 2, 4, 9], np.uint8); JOBS = int(os.environ.get('JOBS', 5)); PIECE = 'tone'; NO = {s.name: i for i, s in enumerate(plans.STAGES)}
@@ -60,7 +60,7 @@ def build(pk):
         list(ex.map(_piece, [a for i in N for a in jobs(i)])); R = list(ex.map(one, N))
     segs = []; rows = []; pk.add('TIDE', quant.enc(tide()))
     for s, (PAL, q, _) in zip(plans.STAGES, R):
-        nb = sum(b[0] for b in s.bands); pb, pa = pk.add('_pal', pals(PAL)); first = len(segs); sky = (0, 0)
+        nb = sum(b[0] for b in s.bands); pb, pa = pk.add('_pal', gore.table(PAL, *gore.palette(s, PAL, q), pals)); first = len(segs); sky = (0, 0)
         for k, ((txt, _), (ix, own)) in enumerate(zip(s.segs, q)):
             g, E = plans.grid(txt, s.up, (s.theme, k))
             if s.up:                                        # row by row: 32 rows of 20 tiles; colours and walls 32 bytes a row

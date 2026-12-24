@@ -10,14 +10,21 @@ MATS = {SKN: Mat((2, 3, 3), .16, .40, 2.2), UNI: Mat((1, 2, 2), .20, .9, 1.1), L
         PACK: Mat((1, 1, 2), .3, .72, 1.1), LAMP: Mat((3, 3, 3), .1, .2, 3.0), BAG: Mat((1, 2, 3), .34, .78, 1.1), MASK: Mat((1, 2, 2), .30, .9, 1.3)}
 
 
-def man(legs, aim=0., lean=6., dz=0., head=0., gun='rifle', arms=None, hat='helmet', pack=False, kick=0., b=1., wide=1., turn=None, bare=True):
-    """legs: (forward, up, toe) for the far and the near one; aim: degrees above the horizon; arms: where the hands are when they hold no gun"""
+def man(legs, aim=0., lean=6., dz=0., head=0., gun='rifle', arms=None, hat='helmet', pack=False, kick=0., b=1., wide=1., turn=None, bare=True, lose=''):
+    """legs: (forward, up, toe) for the far and the near one; aim: degrees above the horizon; arms: where the hands are when they hold no gun;
+    lose: h the head, a the near arm, l the legs, t all above the belt"""
     m = Model(); hz = 9.4-dz; th, sh = 5.0, 5.0
-    if turn is not None: m.push((0, 0, 12.), tilt=turn); m.push((0, 0, -12.))
-    for s, (fy, fz, toe) in zip((1, -1), legs):
+    if turn is not None: a, z, up, y = turn if isinstance(turn, tuple) else (turn, 12., 12., 0); m.push((0, y, up), tilt=a); m.push((0, 0, -z))      # turned about a point z above the feet, which goes to (y, up)
+    for s, (fy, fz, toe) in zip((1, -1), legs) if 'l' not in lose else ():
         x = s*2.0*b*wide; hip = (x*.9, 0, hz); foot = (x, fy, fz+1.5); kn = ik(hip, foot, th, sh, 1)
         m.cap(LEG, hip, kn, 2.2*b, 1.7*b); m.cap(LEG, kn, foot, 1.7*b, 1.3*b); m.push(foot, tilt=toe); m.ell(BOOT, (0, 1.1, -.4), (1.6*b, 2.7, 1.4)); m.cap(BOOT, (0, 0, 0), (0, -.3, 2.0), 1.5*b, 1.5*b); m.pop()
-    m.push((0, 0, hz), tilt=-lean); m.box(BOOT, (0, 0, 1.2), (2.8*b*wide, 2.2*b, .7), .3); m.box(UNI, (0, 0, 4.7), (3.3*b*wide, 2.5*b, 3.2), 1.5)
+    m.push((0, 0, hz), tilt=-lean); m.box(BOOT, (0, 0, 1.2), (2.8*b*wide, 2.2*b, .7), .3)
+    if 't' in lose:
+        m.ell(LAMP, (0, .2, 2.0), (1.8*b, 1.5*b, 1.0)); m.pop()
+        if turn is not None: m.pop(); m.pop()
+        return m
+    m.box(UNI, (0, 0, 4.7), (3.3*b*wide, 2.5*b, 3.2), 1.5)
+    if 'l' in lose: m.limb(LAMP, [(.6, .4, .8), (.2, .9, -1.6), (-.4, .2, -3.4)], 1.1, .6)
     if pack: m.box(PACK, (0, -3.4*b, 5.2), (2.6*b, 1.7, 3.0), .8)
     sz = 6.9; a = math.radians(aim); ty, tz = C(a), S(a); g0 = (-.6, 1.0*C(a)+.8-kick*ty, sz-1.5+1.4*S(a)-kick*tz)
     if gun:
@@ -27,8 +34,13 @@ def man(legs, aim=0., lean=6., dz=0., head=0., gun='rifle', arms=None, hat='helm
         m.pop(); q = lambda d, u: (g0[0], g0[1]+d*ty-u*tz, g0[2]+d*tz+u*ty); H = ((1, q(6.6, -.8)), (-1, q(2.8, -1.2)))
     else: H = zip((1, -1), arms)
     for s, hd in H:
+        if s < 0 and 'a' in lose: m.ell(LAMP, (-3.9*b*wide, 0, sz-.4), (1.0, 1.0, 1.0)); continue
         sd = (s*4.0*b*wide, .1, sz-.3); hd = (hd[0]+s*.7, hd[1], hd[2]); el = ik(sd, hd, 3.6, 3.8, -1); el = (el[0]+s*.9, el[1], el[2])
         m.cap(UNI, sd, el, 1.7*b, 1.45*b); m.cap(SKN if bare else UNI, el, hd, 1.35*b, 1.15*b); m.ell(SKN if bare else BOOT, hd, 1.25*b)
+    if 'h' in lose:
+        m.ell(LAMP, (0, .5, sz+1.7), (1.4, 1.4, .9)); m.pop()
+        if turn is not None: m.pop(); m.pop()
+        return m
     m.push((0, .5, sz+4.4), tilt=head+lean*.8); m.ell(SKN if hat != 'mask' else BOOT, (0, .6, -.5), (2.3, 2.7, 2.7))
     if hat == 'helmet': m.ell(HELM, (0, -.3, 1.1), (3.1, 3.5, 2.5)); m.box(HELM, (0, 2.4, .7), (2.2, 1.4, .45), .3)
     elif hat == 'band': m.ell(BOOT, (0, -.5, 1.0), (2.6, 2.9, 2.2)); m.tor(HELM, (0, .1, .8), 2.6, .7); m.limb(HELM, [(-.4, -2.6, .8), (-.4, -5.0, .4), (-.4, -6.6, -1.0)], .9, .5)
@@ -98,12 +110,29 @@ def shielder(ph, act):
     m.push((0, 8.4, 9.6+z*.7), tilt=-5); m.box(HELM, (0, 0, 0), (4.6, .9, 8.6+z*.3), 1.1); m.box(LAMP, (0, 1.0, 5.2), (2.6, .4, .9), .2); m.pop(); return m
 
 
+
+WEAR = {'runner': dict(hat='helmet'), 'guard': dict(hat='cap'), 'sniper': dict(hat='helmet'), 'gren': dict(hat='band', pack=True), 'commando': dict(hat='hood', bare=False), 'jet': dict(hat='mask', pack=True, bare=False),
+        'heavy': dict(hat='mask', pack=True, b=1.36, wide=1.12, bare=False), 'shielder': dict(hat='mask', bare=False)}
+def gory(kind, ph, act):
+    """what the blood of src/gore.c needs: without a head on his feet and on his knees, only the legs, the upper half crawling, in flames, thrown back without a head"""
+    k = dict(gun=None, **WEAR[kind])
+    if act == 'nohead': return man(REST, lean=4, dz=.5, arms=[(4.4, 1.2, 1.6), (-4.4, .6, 1.8)], lose='h', **k) if not ph else man([(3.4, 0, 0), (-3.4, .2, -60)], lean=9, dz=4.6, arms=[(4.4, 2.0, 1.4), (-4.4, 1.6, 1.6)], lose='h', **k)
+    if act == 'legs': return man([(2.8, 0, 0), (-2.8, 0, 0)], dz=.6, arms=[], lose='t', **k)
+    if act == 'crawl': return man([], dz=0, head=52, arms=[(4.4, 1.6, 11.6-5*ph), (-4.4, 1.6, 6.6+5*ph)], lose='l', turn=(-76, 9.4, 3.0, -5.0), **k)
+    if act == 'lie': return man([(1.6, .4, 0), (-1.0, 0, 0)], lean=0, head=0, arms=[(5.6, 1.2, 9.6), (-4.6, -1.0, 2.0)], lose=['', 'h', 'a', 'l', 't'][ph], turn=(90, 9.4, 2.4, 0), **k)
+    if act == 'burn': a = ph*2*PI; return man(run(ph+.25, 1.1), lean=4, dz=.6, head=-14, arms=[(4.4, 1.5+1.2*S(a), 12.6), (-4.4, -1.2-1.2*S(a), 12.0)], **k)
+    return thrown(lose='h', **{x: v for x, v in k.items() if x != 'gun'})
+GORY = [(0, 'nohead'), (1, 'nohead'), (0, 'legs'), (0, 'crawl'), (1, 'crawl'), (0, 'burn'), (.5, 'burn'), (0, 'deadh')]
+
+
 R8 = [(k/8, 'walk') for k in range(8)]
 #        model, columns and rows of 8x16, anchor x, y (feet), steps, scale, turned towards us; then every picture in order
 KINDS = {'runner': (runner, 2, 2, 8, 30, 8, .98, 22), 'guard': (guard, 3, 2, 9, 30, 8, .98, 24), 'sniper': (sniper, 3, 2, 11, 30, 1, .98, 24), 'gren': (gren, 2, 2, 8, 30, 2, .96, 24), 'commando': (commando, 3, 2, 12, 30, 8, .96, 24),
          'jet': (jet, 3, 2, 11, 30, 2, .94, 24), 'heavy': (heavy, 4, 2, 13, 31, 8, 1.06, 22), 'shielder': (shielder, 3, 2, 9, 30, 8, .98, 26)}
 POSES = {'runner': R8+[(0, 'jump'), (0, 'dead')], 'guard': R8+[(0, 'a0'), (0, 'a1'), (0, 'a2'), (0, 'a3'), (0, 'a4'), (0, 'kneel'), (0, 'dead')], 'sniper': [(0, 'hide'), (0, 'peek'), (0, 'a0'), (0, 'a1'), (0, 'dead')], 'gren': [(0, 'walk'), (1, 'walk'), (0, 'wind'), (0, 'hit'), (0, 'dead')],
          'commando': R8+[(k/8, 'flip') for k in range(8)]+[(0, 'fire'), (0, 'dead')], 'jet': [(0, 'walk'), (.25, 'walk'), (0, 'a0'), (.25, 'a0'), (0, 'a3'), (.25, 'a3'), (0, 'a4'), (.25, 'a4'), (0, 'dead')], 'heavy': R8+[(0, 'wind'), (0, 'hit'), (1, 'hit'), (0, 'low'), (1, 'low'), (0, 'dead')], 'shielder': R8+[(0, 'wind'), (0, 'hit'), (0, 'dead')]}
+POSES = {k: v+GORY for k, v in POSES.items()}
+for _k in WEAR: KINDS[_k] = (lambda f, k: lambda ph, act: gory(k, ph, act) if (ph, act) in GORY or act == 'lie' else f(ph, act))(KINDS[_k][0], _k), *KINDS[_k][1:]
 COL = {'khaki': [(40, 20, 14), (206, 132, 40), (255, 226, 176)], 'plum': [(34, 10, 44), (156, 62, 176), (255, 212, 184)], 'grey': [(14, 16, 28), (122, 134, 160), (255, 224, 196)], 'crimson': [(44, 6, 18), (206, 40, 60), (255, 214, 180)], 'leaf': [(10, 30, 22), (84, 156, 56), (255, 226, 176)], 'chalk': [(40, 34, 60), (196, 196, 214), (255, 236, 214)]}
 if __name__ == '__main__':
     import sys

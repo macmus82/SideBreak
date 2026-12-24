@@ -108,7 +108,7 @@ FN void bul_one(bullet *b, u8 i) {                             /* something spec
   }
   j = ev & 15; if (k == B_ROCKET || k == B_GREN) { b->k = 0; alien_hit(j, 8, b->a, H_ALL); blast(bx, by, 24, b->dmg); return; }
   if (j == b->last && k != B_MINI) { if (!b->t) b->k = 0; return; }
-  how = k == B_FIRE ? H_FIRE | H_ALL : k == B_LASER || b->hits ? H_ALL : 0; how |= link_(own);
+  how = k == B_FIRE ? H_FIRE | H_ALL : k == B_LASER || b->hits ? H_ALL : 0; how |= link_(own); how |= k == B_LASER ? H_CUT : k == B_BALL ? H_BALL : k == B_MINI ? H_MINI : pl[own].wpn == W_MACHINE ? H_CUT | H_BALL : 0;
   if (how & H_BLAST) blast(bx, by, 16, 10); alien_hit(j, b->dmg, b->a, how & ~H_BLAST); b->last = j; if (b->hits && b->t) b->hits--; else { if (k != B_LASER) fx_new(X_SPARK, bx, by, 4, 0); b->k = 0; }
 }
 void bullets_step(void) BANKED {

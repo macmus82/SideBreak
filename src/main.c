@@ -6,7 +6,7 @@ u8 __at(0xC000) oam[160]; u8 __at(0xC100) vqb[256]; u8 __at(0xC200) bgp[64]; u8 
 u8 __at(0xC400) ex[16]; u8 __at(0xC410) ey[16]; u8 __at(0xC420) er[16]; u8 __at(0xC430) eh[16]; u8 __at(0xD000) cm[1024]; u8 __at(0xD400) ca[512]; effect __at(0xC300) fx[NF];
 volatile u8 ready, frames, pal_g; u8 tick, vq_t, vq_e, vq_h, vq_left, cq_t, cq_e, cq_h, pal_new, hud_new, hud_go, wy, due, ly_new, ly_n; u8 on;
 u8 *fd_p; u8 fd_t, fd_a, fd_m; u16 rs, vrs; u8 pad[2], pad0[2], hit[2], let[2]; u8 co, me, sides;
-static u8 save_b;
+static u8 save_b; u16 __at(0xC0A0) barn[4]; u8 vq_b = 1, gore, lc_n;
 const i8 sn64[80] = { 0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64,64,64,63,61,59,56,53,49,45,41,36,30,24,19,12,6,0,-6,-12,-19,-24,-30,-36,-41,-45,-49,-53,-56,-59,-61,-63,-64,-64,-64,-63,-61,-59,-56,-53,-49,-45,-41,-36,-30,-24,-19,-12,-6,0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64 };
 
 /* ---------------------------------------------------------------- the blank
@@ -15,7 +15,9 @@ const i8 sn64[80] = { 0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64,64,64,63,61,
    meanwhile and put more on the lists: only what was there at post() is touched, and only this moves vq_h and cq_h.
    Interrupts stay on, so the sample player and the cable are never late; only the look at the clock and the start of a
    copy are one: an interrupt in between would push the copy out of the blank.
-   High memory: FFEA the place in the list of screen lines, FFEB where that list begins. */
+   High memory: FFEA the place in the list of screen lines, FFEB where that list begins.
+   The last palette of the ground is two: blood above, the status bar's own four colours below. C0A0: the bar's as the game wants them (barn),
+   C0A8 as they are shown, C0B0 the blood's as they are shown. */
 FN void vbl_isr(void) __naked NONBANKED {
   __asm
     ldh a, (_SVBK_REG + 0)
@@ -43,6 +45,14 @@ FN void vbl_isr(void) __naked NONBANKED {
     ldh (_LYC_REG + 0), a
     ld a, l
     ldh (0xEA), a
+    ld a, #0xB8            ; the last palette, which the status bar has changed
+    ldh (_BCPS_REG + 0), a
+    ld hl, #0xC0B0
+    ld c, #0x69
+    .rept 8
+    ld a, (hl+)
+    ldh (c), a
+    .endm
     ld a, (_ready)
     or a
     jp z, 90$
@@ -62,6 +72,20 @@ FN void vbl_isr(void) __naked NONBANKED {
     ldh (_BCPS_REG + 0), a
     ld c, #0x69
     call 80$
+    ld l, #0x38
+    ld bc, #0xC0B0
+    .rept 8
+    ld a, (hl+)
+    ld (bc), a
+    inc c
+    .endm
+    ld hl, #0xC0A0
+    ld c, #0xA8
+    .rept 8
+    ld a, (hl+)
+    ld (bc), a
+    inc c
+    .endm
 12$:
     bit 1, e
     jr z, 13$
@@ -110,9 +134,12 @@ FN void vbl_isr(void) __naked NONBANKED {
     ldh (_HDMA4_REG + 0), a
     ld a, (hl+)
     ldh (_SVBK_REG + 0), a
+    rlca                   ; highest bit: the next piece belongs to it, not even an interrupt comes between
     ld a, (hl)
     ldh (_HDMA5_REG + 0), a
+    jr c, 22$
     ei
+22$:
     inc l
     ld a, l
     cp a, b
@@ -217,6 +244,13 @@ void lcd_isr(void) __naked NONBANKED {
     ldh a, (0xEA)
     ld l, a
     ld h, #0xC2
+    inc l
+    inc l
+    ld a, (hl)
+    cp a, #0xF5
+    jr z, 5$
+    dec l
+    dec l
 1$:
     ldh a, (_STAT_REG + 0)
     and a, #3
@@ -234,6 +268,28 @@ void lcd_isr(void) __naked NONBANKED {
     pop hl
     pop af
     reti
+5$:                        ; the status bar has its own colours too: all is ready before the line ends, and then it takes 40 cycles of at least 83
+    push bc
+    ld a, #255
+    ldh (_LYC_REG + 0), a
+    ld a, #0xB8
+    ldh (_BCPS_REG + 0), a
+    ld hl, #0xC0A8
+    ld bc, #0xF569
+6$:
+    ldh a, (_STAT_REG + 0)
+    and a, #3
+    jr nz, 6$
+    ld a, b
+    ldh (_LCDC_REG + 0), a
+    .rept 8
+    ld a, (hl+)
+    ldh (c), a
+    .endm
+    pop bc
+    pop hl
+    pop af
+    reti
   __endasm;
 }
 #define LC_BAR 0xF5                                       /* tiles at 8000, no sprites */
@@ -246,11 +302,11 @@ void ly_last(void) NONBANKED { u8 b; ly_x = 0; if (wy < 144) { ly_add(wy, 0, 0);
 void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
   u8 *p = vqb+vq_t;                                     /* a ring of 32: this end is ours, the other one is the blank's */
   u8 k = n+4, l = (u8)(152*2); while (k > 14 && l > (u8)(147*2)) { k -= 14; l -= 2; }      /* the copier does 14 tiles a line; the blank ends with line 153 */
-  *p++ = bank; *p++ = l | (dst & 1); *p++ = src >> 8; *p++ = (u8)src; *p++ = (dst >> 8) & 0x1F; *p++ = (u8)dst & 0xF0; *p++ = 1; *p = n-1;
+  *p++ = bank; *p++ = l | (dst & 1); *p++ = src >> 8; *p++ = (u8)src; *p++ = (dst >> 8) & 0x1F; *p++ = (u8)dst & 0xF0; *p++ = vq_b; *p = n-1;
   vq_t += 8; n += 3; vq_left = vq_left > n ? vq_left-n : 0;
 }
-/* the colours of the ground have changed. Copying them takes as long as 19 tiles, which the others have to know */
-void bg_new(void) NONBANKED { pal_new |= P_BG; vq_left = vq_left > 19 ? vq_left-19 : 0; }
+/* the colours of the ground have changed. Copying them takes as long as 24 tiles, which the others have to know */
+void bg_new(void) NONBANKED { pal_new |= P_BG; vq_left = vq_left > 24 ? vq_left-24 : 0; }
 void cq(u8 col) NONBANKED { cqb[cq_t & 15] = col; cq_t = (cq_t+1) & 0xCF; vq_left = vq_left > 8 ? vq_left-8 : 0; }
 /* waits until the blank has taken over the last picture. Before anything it may still read is changed: sprites, colours, status bar */
 void settle(void) NONBANKED { while (ready) { __asm__("halt\nnop"); } }
@@ -454,24 +510,29 @@ u8 spent(void) NONBANKED { u8 l, d = due-blanks(); if (d == 1) { l = LY_REG; ret
 u8 lines(void) NONBANKED { u8 l, f; do { f = blanks(); l = LY_REG; } while (f != blanks()); return (u8)(f*154)+(l > 143 ? l-144 : l+10); }
 u8 big_n, bu_sp;
 /* picture, colours, how it is drawn (src/fast.c) */
-static const u8 fx_look[30] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, T_FLAME2,3,0x21, 0,0,0, T_DUST,2,0xC0 };
+static const u8 fx_look[33] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, T_FLAME2,3,0x21, 0,0,0, T_DUST,2,0xC0, T_FLAME1,3,0x40 };
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
   static u8 nx; u8 i = 0; effect *f = fx;
   while (i < NF && f->k) { f++; i++; }
   if (i == NF) { do { nx = nx+1 == NF ? 0 : nx+1; f = fx+nx; } while (f->k == X_BOOM && ++i < NF+3); if (f->k == X_BOOM) return 255; i = nx; }
   f->k = k; f->x = x; f->y = y; f->t = t; f->a = a;
   if (k == X_BOOM) big_n++;
-  else { const u8 *q = fx_look+(k << 1)+k; if (k == X_POP) f->t = 12; f->p = *q++; f->q = *q++; f->m = *q; if (k == X_GORE) f->q = a; }
+  else { const u8 *q = fx_look+(k << 1)+k; if (k == X_POP) f->t = 12; f->p = *q++; f->q = *q++; f->m = *q; if (k == X_GORE) f->q = a; if (gore && (k == X_GORE || k == X_BIT)) { f->p = k == X_GORE ? T_SPLASH : T_SPRAY; f->q = 3; f->m = 2; } }      /* with blood about there are other pictures in the place of the sparks */
   return i;
 }
 u8 leech;                                              /* kills until somebody feels better */
 void gain(u8 n) NONBANKED { if (charge == CH_FULL) return; n += (n >> 1)*boon[BN_SKY]; if (n >= CH_FULL-charge) { charge = CH_FULL; sfx(S_FULL); say(Y_FULL, 150); } else charge += n; }
 void fx_clear(void) NONBANKED { memset(fx, 0, sizeof(effect)*NF); big_n = 0; }
+u8 cell_was, cell_hot;                                /* since the last picture: one was given back; and one taken after that. The old picture may still show who had it */
 u8 cells[40];                                         /* pieces of video memory for aliens, big blasts and weapons on the ground */
 /* with two consoles the last eight are for the blasts and the beam alone: those come and go with the pictures, and the game must not notice */
-u8 cell_get(u8 n) NONBANKED { u8 i, k = 0, m = co ? N_CELLS-8 : N_CELLS; for (i = 0; i != m; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }
-u8 cell_big(void) NONBANKED { u8 i; if (!co) return cell_get(8); if (cells[N_CELLS-8]) return 255; for (i = N_CELLS-8; i != N_CELLS; i++) cells[i] = 1; return N_CELLS-8; }
-void cell_free(u8 c, u8 n) NONBANKED { while (n) { cells[c] = 0; c++; n--; } }
+u8 cell_get(u8 n) NONBANKED {
+  u8 i, k, m = co ? N_CELLS-8 : N_CELLS;
+  do { for (i = k = 0; i != m; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } if (cell_was) cell_hot = 1; return k; } } } while (lc_n && gore_evict()); return 255;      /* the dead make room for the living */
+}
+/* asked for in the middle of drawing: one of the dead may already be in this picture, so the place he gives up is good for the next one. 254: ask again then */
+u8 cell_big(void) NONBANKED { u8 i, n; if (!co) { n = lc_n; lc_n = 0; i = cell_get(8); lc_n = n; if (i == 255 && n && gore_evict()) i = 254; return i; } if (cells[N_CELLS-8]) return 255; for (i = N_CELLS-8; i != N_CELLS; i++) cells[i] = 1; return N_CELLS-8; }
+void cell_free(u8 c, u8 n) NONBANKED { cell_was = 1; while (n) { cells[c] = 0; c++; n--; } }
 void flash(u8 st, u8 t) NONBANKED { if (!(opt & O_FLASH) && st < 5) return; light_st = st; light_t = t; }
 void quake(u8 n) NONBANKED { if (shake < n && (opt & O_SHAKE)) shake = n; }
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Everything, two independent halves at the same time, each part on many cores: every move, every way through the menus, every point of the ground (and once more
 # from the middle of the stages, with the ground shaking all the time), every piece of every figure, the plug
-# pulled at each byte of a save, two consoles, the bot on every stage and giant, whole games. all.sh [folder] [camp: whole games too]
+# pulled at each byte of a save, two consoles, the bot on every stage and giant, whole games. With some blood, with all of it, and the ground once without. all.sh [folder] [camp: whole games too]
 cd "$(dirname "$0")/.."; O=${1:-build/round}; case "$O" in /*) ;; *) O="$PWD/$O";; esac; [ -n "$HALF" ] || { rm -rf "$O"; mkdir -p "$O"; cp build/sidebreak.gbc build/code.noi src/sb.h "$O/"; }; P="nice build/venv/bin/python"; bad=0
 export SB_BUILD="$O"          # its own copy of the game: the next one can be built meanwhile
 if [ -z "$HALF" ]; then                                # each half says what it found when it is done
@@ -18,12 +18,13 @@ k=(); for i in 0 1 2 3 4 5 6 7; do $P test/save.py $i 8 > "$O/save$i.txt" 2>&1 &
 nice test/links.sh "$O/links" > "$O/links.txt" 2>&1; r=$?; say "two consoles: $(grep -l '^ok' "$O"/links/*.txt | wc -l | tr -d ' ') of 12" $r
 fi
 sum_() { awk '/pictures/ { n += $2; b += $(NF-0) } END { print n " pictures, " b " wrong" }' <(sed 's/ (at most.*//' "$1"); }
-fine() { [ "$(grep -cE 'wrong 0($| )' "$2")" = 14 ]; r=$?; say "$1: $(sum_ "$2")" $r; }
+fine() { [ "$(grep -cE '^[sg][1-7]: [0-9]+ pictures,( [0-9]+ figures,)? wrong 0($| )' "$2")" = 14 ]; r=$?; say "$1: $(sum_ "$2")" $r; }
 if [ $HALF = 2 ]; then for h in 0 1; do
-  $P test/ground.py s1-7,g1-7 2500 $h "$O/ground$h" > "$O/ground$h.txt" 2>&1 & a=$!; $P test/figures.py s1-7,g1-7 2500 $h "$O/figures$h" > "$O/figures$h.txt" 2>&1 & b=$!; wait $a $b
-  SHAKE=1 SEG=$((h*2+3)) $P test/ground.py s1-7,g1-7 1500 $h "$O/shaken$h" > "$O/shaken$h.txt" 2>&1
+  GORE=$((h+1)) $P test/ground.py s1-7,g1-7 2500 $h "$O/ground$h" > "$O/ground$h.txt" 2>&1 & a=$!; GORE=$((2-h)) $P test/figures.py s1-7,g1-7 2500 $h "$O/figures$h" > "$O/figures$h.txt" 2>&1 & b=$!; wait $a $b
+  GORE=$((2-h)) SHAKE=1 SEG=$((h*2+3)) $P test/ground.py s1-7,g1-7 1500 $h "$O/shaken$h" > "$O/shaken$h.txt" 2>&1
   fine "ground, hard $h" "$O/ground$h.txt"; fine "shaken, hard $h" "$O/shaken$h.txt"; fine "figures, hard $h" "$O/figures$h.txt"
 done
-for h in 0 1; do $P test/war.py s1-7,g1-7 $h 0 9000 6 - ${SEEDS:-3} > "$O/war$h.txt" 2>&1; ! grep -q "'[a-z]*': [1-9]" <(grep -o '{[^}]*} *$' "$O/war$h.txt"); r=$?; say "the bot, hard $h" $r; grep -h ' of ' "$O/war$h.txt" | grep -v seed; done; fi
+GORE=0 $P test/ground.py s1-7,g1-7 1200 0 "$O/dry" > "$O/dry.txt" 2>&1; fine "ground without blood" "$O/dry.txt"
+for h in 0 1; do GORE=$((h+1)) $P test/war.py s1-7,g1-7 $h 0 9000 6 - ${SEEDS:-3} > "$O/war$h.txt" 2>&1; ! grep -q "'[a-z]*': [1-9]" <(grep -o '{[^}]*} *$' "$O/war$h.txt"); r=$?; say "the bot, hard $h" $r; grep -h ' of ' "$O/war$h.txt" | grep -v seed; done; fi
 if [ -n "$camp" ]; then wait $camp; say "whole games" $?; grep -h '^ENDED\|^STUCK\|^time' build/camp?.txt; fi
 exit $bad

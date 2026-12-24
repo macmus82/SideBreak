@@ -1,5 +1,5 @@
 """Two consoles and a cable: they connect through the menus, a bot plays on each side, and the whole game is compared at every step.
-link.py seed ppm frames out.png [stage=N] [seg=N, 99: the giant] [run|rush] [hard] [god] [cut=N] [swap] [skip]
+link.py seed ppm frames out.png [stage=N] [seg=N, 99: the giant] [run|rush] [hard] [god] [cut=N] [swap] [skip] [gore=02: none here, brutal there]
 ppm: how far the second console's crystal is off; cut: the cable is pulled after so many frames; skip: stages end by themselves"""
 import sys, time, random
 from bot import *
@@ -15,7 +15,9 @@ def tap(ka, kb, after=12): both(4, ka, kb); both(after, '', '')
 def pair(): im = Image.new('RGB', (324, 144), (90, 90, 90)); im.paste(a.shot(), (0, 0)); im.paste(b.shot(), (164, 0)); I.append(im)
 def w(g, n): return g.get(n) | g.get(n, 1) << 8
 def fail(t): bad.append(t); print('FAIL', t)
-both(330, '', ''); tap('s', 's', 30)
+both(330, '', '')
+for g, k in zip(T, next((o[5:] for o in opt if o.startswith('gore=')), '')): g.set('opt', (39, 7, 23)[int(k)]); g.set('gore', int(k))      # everybody has the blood he likes: the game must not notice
+tap('s', 's', 30)
 for _ in range(3): tap('r', 'r')
 tap('a', 'a', 90); pair(); n = 0
 while not (a.get('lk_on') and b.get('lk_on')) and n < 1500: both(5); n += 5

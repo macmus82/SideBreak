@@ -3,7 +3,7 @@
 #include "snd.h"
 #include "ui.h"
 /* One stage after another. */
-u8 gmode, depth, deaths, s_deaths, hurts, top_combo, s_logs, mission; u16 secs, skipped; u8 boon[N_BOON]; u8 dare; u16 med_was; static u8 frac_, song_, kept_;
+u8 gmode, depth, deaths, s_deaths, hurts, top_combo, s_logs, mission; u16 secs, skipped; u8 boon[N_BOON]; u8 dare; u16 med_was; u8 load; static u8 frac_, song_, kept_;
 FN void mus_go(void) { song(song_); }
 u8 dbg_stage, dbg_seg, dbg_boss, dbg_god;                    /* tests write here */
 #ifdef PROF
@@ -13,9 +13,10 @@ u8 pg[4];
 #define PG(i, v)
 #endif
 FN u16 lit(u16 c, u8 k) { u8 r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31; r = (r*k) >> 3; g = (g*k) >> 3; b = (b*k) >> 3; return r | (u16)g << 5 | (u16)b << 10; }
-static u16 __at(0xDC00) want_[64];
-void fade_out(void) BANKED { u8 k, i; u16 *b = (u16 *)bgp; memcpy(want_, bgp, 128); for (k = 7; k != 255; k--) { on = 40; settle(); for (i = 0; i != 64; i++) b[i] = lit(want_[i], k); pal_new = P_BG | P_OB; frame(); on = 40; frame(); } on = 0; frame(); }
-void fade_in(void) BANKED { u8 k, i; u16 *b = (u16 *)bgp; memcpy(want_, bgp, 128); for (k = 1; k != 9; k++) { settle(); for (i = 0; i != 64; i++) b[i] = lit(want_[i], k); pal_new = P_BG | P_OB; draw(); hud_step(); frame(); frame(); } }
+static u16 __at(0xDC00) want_[64]; static u16 wbar[4];      /* the status bar goes with the ground */
+FN void dim(u8 k) { u8 i; u16 *b = (u16 *)bgp; settle(); for (i = 0; i != 64; i++) b[i] = lit(want_[i], k); for (i = 0; i != 4; i++) barn[i] = lit(wbar[i], k); pal_new = P_BG | P_OB; }
+void fade_out(void) BANKED { u8 k; memcpy(want_, bgp, 128); memcpy(wbar, barn, 8); for (k = 7; k != 255; k--) { on = 40; dim(k); frame(); on = 40; frame(); } on = 0; frame(); }
+void fade_in(void) BANKED { u8 k; memcpy(want_, bgp, 128); memcpy(wbar, barn, 8); for (k = 1; k != 9; k++) { dim(k); draw(); hud_step(); frame(); frame(); } }
 FN void game_step(void) {
   if (stop_t) { stop_t--; return; }                          /* everything holds its breath for a moment when something hits hard */
   if (slow_t) { slow_t--; if (slow_t & 1) { soldiers_step(); return; } }
@@ -32,11 +33,11 @@ FN u8 run(void) {
   while (1) {
     if (sc+dc < 96) settle();
     if (lk_on) { t = lines(); pads(); t = lines()-t; pw += t > 60 ? 60 : t; pw -= pw >> 3; if (pw > 180) { pw = 0; due++; } } else pads();
-    tick++; t = lines(); game_step(); g = lines()-t; if (g > sc) sc = g; else if (sc) sc--; PG(3, g);
+    tick++; t = lines(); game_step(); g = lines()-t; if (g > sc) sc = g; else if (sc) sc--; load = sc+dc; PG(3, g);
     settle(); while ((u8)(due-frames-2) < 100) { __asm__("halt\nnop"); }
     g = spent(); PG(0, g); PG(1, dc);
-    if (held < 2 && (g == 255 || g+dc > 150)) { held++; skipped++; if (vq_left < 40) { on = 40; post(); } }
-    else { held = 0; if (g == 255) { due = frames+1; g = spent(); } draw(); e = spent(); PG(2, e); if (e == 255) { if (dc < 80) dc += 3; } else { e -= g; dc = (u8)((dc+e+1) >> 1); } hud_step(); post(); }
+    if (held < 2 && (g == 255 || g+dc > 150)) { held++; skipped++; if (vq_left < 40 && !cell_hot) { on = 40; post(); } }
+    else { held = 0; if (g == 255) { due = frames+1; g = spent(); } draw(); cell_was = cell_hot = 0; e = spent(); PG(2, e); if (e == 255) { if (dc < 80) dc += 3; } else { e -= g; e = e > gore_t ? e-gore_t : 0; dc = (u8)((dc+e+1) >> 1); }      /* painting blood only takes what is left */ hud_step(); post(); }
     due++; if (++frac_ == 60) { frac_ = 0; secs++; }
     if ((hit[0] | (co ? hit[1] : 0)) & J_START) { if (gst != G_WIN && ui_pause()) return G_QUIT; hud_new = 1; }
     if (chk_seg != kept_) { kept_ = chk_seg; if (chk_seg && !mission && !depth && !bo_on) { sv.seg = chk_seg; keep(); save_game(); } }     /* a checkpoint counts even when the power goes a moment later */

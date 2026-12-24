@@ -27,7 +27,7 @@ void save_med(void) BANKED { set_(6, &med, sizeof med); }
 u8 medals(void) BANKED { u8 n = 0; u16 g = med.got; while (g) { n += (u8)g & 1; g >>= 1; } return n; }
 void ui_home(void) BANKED { alone = lk_why = 0; if (!get_(0, &sv, sizeof sv)) memset(&sv, 0, sizeof sv); }                 /* the game for one is the one to go on with */
 void ui_boot(void) BANKED {
-  black = 1; memset(at_, 1, 4); memset(seq_, 0, 4); ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC; seq_[1] = 0; } if (!get_(6, &med, sizeof med)) memset(&med, 0, sizeof med); opt = rec.opt; mus_on = opt & O_MUSIC ? 1 : 0;
+  black = 1; memset(at_, 1, 4); memset(seq_, 0, 4); ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC; seq_[1] = 0; } if (!get_(6, &med, sizeof med)) memset(&med, 0, sizeof med); opt = rec.opt; gore_opt(); mus_on = opt & O_MUSIC ? 1 : 0;
   vq(ART(FX), 0x8200, 32); now_(); vq(ART(FX)+512, 0x8400, 64); now_();
 }
 
@@ -45,12 +45,12 @@ FN u8 pick_(const u8 *l, u8 n, u8 i) {                       /* 255: back */
   }
 }
 FN void options(void) {
-  static const char *const on_[4] = { "SCREEN SHAKE", "FLASHES", "MUSIC", "ERASE GAME" }; u8 i = 0, k, n, sure = 0;
+  static const char *const on_[5] = { "SCREEN SHAKE", "FLASHES", "MUSIC", "GORE", "ERASE GAME" }; u8 i = 0, k, n, sure = 0;
   while (1) {
-    choice(on_[i], 16); clear(17, 1); if (i == 3) print(2, 17, sure ? "A once more: gone" : "A: erase the game", TXT); else print(6, 17, opt & (1 << i) ? "A: is ON " : "A: is OFF", TXT);
+    choice(on_[i], 16); clear(17, 1); if (i == 4) print(2, 17, sure ? "A once more: gone" : "A: erase the game", TXT); else if (i == 3) print(5, 17, gore > 1 ? "A: is BRUTAL" : gore ? "A: is BLOODY" : "A: is OFF", TXT); else print(6, 17, opt & (1 << i) ? "A: is ON " : "A: is OFF", TXT);
     do tick_(); while (!hit[0]); k = hit[0]; n = sure; sure = 0;
-    if (k & J_LEFT) { i = (i-1) & 3; sfx(S_MOVE); } if (k & J_RIGHT) { i = (i+1) & 3; sfx(S_MOVE); }
-    if (k & J_A) { if (i == 3) { if (n) { memset(&sv, 0, sizeof sv); set_(0, &sv, sizeof sv); set_(0, &sv, sizeof sv); sfx(S_BOOM); return; } sure = 1; sfx(S_WARN); } else { opt ^= 1 << i; rec.opt = opt; if (i == 2) { mus_on = opt & O_MUSIC ? 1 : 0; song(mus_on ? M_TITLE : 0); } sfx(S_OK); } }
+    if (k & J_LEFT) { i = i ? i-1 : 4; sfx(S_MOVE); } if (k & J_RIGHT) { i = i == 4 ? 0 : i+1; sfx(S_MOVE); }
+    if (k & J_A) { if (i == 3) { opt = gore_next(); gore_opt(); rec.opt = opt; sfx(gore ? S_BIGGORE : S_OK); } else if (i == 4) { if (n) { memset(&sv, 0, sizeof sv); set_(0, &sv, sizeof sv); set_(0, &sv, sizeof sv); sfx(S_BOOM); return; } sure = 1; sfx(S_WARN); } else { opt ^= 1 << i; rec.opt = opt; if (i == 2) { mus_on = opt & O_MUSIC ? 1 : 0; song(mus_on ? M_TITLE : 0); } sfx(S_OK); } }
     if (k & (J_B | J_START)) { save_rec(); sfx(S_BACK); return; }
   }
 }

@@ -13,7 +13,7 @@ gen_boss.py 3 picture.png [frames]   shows it as the console will."""
 import importlib, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import plans, quant, seam
+import gore, plans, quant, seam
 from gen_level import colmajor, pals, CM
 from pack import cached, ROOT
 FILMS = {n: [(w.split('*')[0], int(w.split('*')[1])) for w in t.split()] for n, t in {1: 'shut*2 open*2 fire*2 shutb*2 openb*2 fireb*2 die*3', 2: 'idle*2 walk*6 aim*1 fire*2 crouch*1 jump*1 land*1 stun*2 die*3', 3: 'idle*4 spit*2 lay*2 pounce*2 stun*2 die*3',
@@ -48,7 +48,7 @@ def lights(PAL, roam):
     """the five states of the light. When one that goes about is hit, only the giant lights up, not the darkness around it"""
     b = bytearray(pals(PAL))
     if roam:
-        for p in range(4): b[56+p*8:58+p*8] = b[p*8:p*8+2]
+        for p in range(4): b[64+p*8:66+p*8] = b[p*8:p*8+2]
     return bytes(b)
 def build(pk):
     rows = []
@@ -56,7 +56,7 @@ def build(pk):
         k = 0
         for f, c in FILMS[n]: pk.define(f'B{n}_{f.upper()}', k); k += c
         assert [f for f, _ in mod(n).FILM] == [f for f, c in FILMS[n] for _ in range(c)], f'b{n}: the film is not what the game counts on'
-        m = mod(n); D = get(n); w, h = m.W, m.H; g, _ = plans.grid(m.PLAN); g = CM[g[:, :20]].astype(np.uint8); g[:13] *= not m.ROAM; ia, oa = D['arena']; pb, pa = pk.add('_bpal', lights(D['PAL'], m.ROAM)); film = b''; WI = np.array([c if c < 20 else 19 if c < 26 else 0 for c in range(32)]); WC = np.arange(32) % m.CEIL if hasattr(m, 'CEIL') else WI
+        m = mod(n); D = get(n); w, h = m.W, m.H; g, _ = plans.grid(m.PLAN); g = CM[g[:, :20]].astype(np.uint8); g[:13] *= not m.ROAM; ia, oa = D['arena']; pb, pa = pk.add('_bpal', gore.table(D['PAL'], *gore.room(D['PAL'], ia, oa), lambda P: lights(P, m.ROAM))); film = b''; WI = np.array([c if c < 20 else 19 if c < 26 else 0 for c in range(32)]); WC = np.arange(32) % m.CEIL if hasattr(m, 'CEIL') else WI
         # the place: its tiles from number 1 on, its walls, its map. For one that goes about: seven rows for the second map (ceiling, floor), else all of it but the giant's own cells
         oa = oa.reshape(16, 20); num = np.zeros((16, 20), int); use = np.zeros((16, 20), bool)
         if m.ROAM: use[:2] = use[13:] = True

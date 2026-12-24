@@ -36,7 +36,9 @@ FN void film(void) {
     if (c) { put_t(fbk, fa+((u16)fk << 4), ta+fk, c); fk += c; } return;
   }
   c = G.h << 1; if (vq_left < (u8)(c << 1)+8) return;
-  { u16 d = 0x9800+((u16)(G.roam ? 0 : G.row) << 5); vq(fbk, mp, d, c); vq(fbk, mp+((u16)G.h << 5), d | 1, c); } bo_sf = h4[0]; bo_sm = h4[1]; fs = 0;
+  { u16 d = 0x9800+((u16)(G.roam ? 0 : G.row) << 5); vq(fbk, mp, d, c); vq(fbk, mp+((u16)G.h << 5), d | 1, c); }
+  { u8 l = (u8)(152*2); c = (c << 1)+22; while (c > 14 && l > (u8)(145*2)) { c -= 14; l -= 2; } vqb[(u8)(vq_t-15)] = l; vqb[(u8)(vq_t-10)] |= 128; }      /* both or none: a flash of light may have taken the time for the second one */
+  bo_sf = h4[0]; bo_sm = h4[1]; fs = 0;
 }
 void boss_show(void) BANKED {
   ly_first(); if (!G.roam) { ly_add(0, shx, shy); ly_last(); return; }
@@ -51,7 +53,7 @@ FN void arena(void) {
   for (n = 0; n < G.na; n += k) { k = G.na-n > 64 ? 64 : (u8)(G.na-n); put_t(G.ab, (u16)G.a+(n << 4), n+1, k); frame(); }
   if (G.roam) { vq(G.cb, c, 0x9DA0, 14); vq(G.cb, c+224, 0x9DA1, 14); }      /* rows 14, 15: the ceiling, 16 to 18: the floor; 19 for when the ground shakes */
   else { vq(G.cb, c, 0x9800, 32); vq(G.cb, c+512, 0x9801, 32); copy_far(G.cb, (u8 *)(c+480), b, 32); copy_far(G.cb, (u8 *)(c+992), b+32, 32); for (k = 32; k != 64; k++) b[k] ^= 0x40; vq(1, (u16)b, 0x9A00, 2); vq(1, (u16)b+32, 0x9A01, 2); }      /* the row below: the last one upside down */
-  frame(); frame();
+  frame(); frame(); gore_room(&G);
 }
 
 /* ---------------------------------------------------------------- tools for all of them */
@@ -66,7 +68,7 @@ FN void marks_step(void) {                                   /* something comes 
 }
 FN void fan(u8 k, u8 x, u8 y, u8 n, u8 step, u8 v) { u8 a; if (!hard && n > 2) n--; a = ang_to(x, y, px, py)-((u8)((n-1)*step) >> 1); while (n) { shoot(k, x, y, a, v); a += step; n--; } }
 FN void ring(u8 k, u8 x, u8 y, u8 n, u8 v) { u8 a = rnd() & 63, s; if (!hard) n -= n >> 2; s = 64/n; while (n) { shoot(k, x, y, a, v); a += s; n--; } }
-FN void help(u8 k, u8 x, u8 y, u8 max) { u8 i; if (en_n < np+max) { i = alien_new(k, x, y, 0); if (i != 255) { sfx(S_SPAWN); en[i].c = y; } } }
+FN void help(u8 k, u8 x, u8 y, u8 max) { u8 i; if ((u8)(en_n-lc_n) < np+max) { i = alien_new(k, x, y, 0); if (i != 255) { sfx(S_SPAWN); en[i].c = y; } } }
 FN void boss_move(void) { X += Vx; Y += Vy; }
 FN void near_x(u8 to, u8 v) { i16 d; u8 e = who == 4 ? 58 : 46; if (to < e) to = e; if (to > (u8)(160-e)) to = 160-e; d = (i16)to-(G.w << 2)-bxs; Vx = d > 3 ? v : d < -3 ? -(i16)v : 0; }     /* its middle goes to column `to` */
 FN void shock(u8 x) { quake(14); sfx(S_STOMP); fx_new(X_DUST, x-20, 101, 12, 0); fx_new(X_DUST, x+20, 101, 12, 0); shoot(SH_DROP, x-16, 98, 16, 34); shoot(SH_DROP, x+16, 98, 48, 34); if (rage) { shoot(SH_DROP, x-16, 98, 16, 22); shoot(SH_DROP, x+16, 98, 48, 22); } }
@@ -181,7 +183,7 @@ void boss_start(u8 n) BANKED {
   arm[0] = I->a0; arm[1] = I->a1; arm[2] = I->a2; for (i = 0; i != np; i++) { en[i].kind = K_PART; en[i].flags = F_BOSS | F_HEAVY; en[i].hp = 999; er[i] = 0; } en_n = np;
   fs = 0; bo_sf = lf_ = 255; bo_m = bo_sm = 0; bo_f = 0; Vx = Vy = 0; X = (i16)G.col << 7; Y = (i16)G.row << 7; GO(ENTER, 200);
   if (!G.roam) { bxs = G.col << 3; bys = G.row << 3; GO(ENTER, 90); } else { Y = n == 3 ? 112*16 : -100*16; X = (i16)(144-(G.w << 3)) << 4; bxs = X >> 4; bys = Y >> 4; }
-  for (i = 0; i != 40 && bo_sf == 255; i++) { film(); frame(); } colours(stages[stage].ap); memcpy(obp, obj_pal, 40); pal_new |= P_OB;
+  for (i = 0; i != 40 && bo_sf == 255; i++) { film(); frame(); } colours(stages[stage].ap); memcpy(obp, obj_pal, 40); gore_pal();
 }
 FN void boss_in(void) {
   prey->inv = 20;
@@ -195,7 +197,7 @@ FN void dying(void) {
   Vx = 0; if (who == 2 || who == 6) { Vy = Y < 12*16 ? 6 : 0; } else if (who == 3) Vy = (st == DEAD || t < 60) && Y < 112*16 ? 12 : 0; else Vy = Y < 16*16 && G.roam ? 40 : 0; if (who != 3 && Vy > 6 && Y+Vy > 16*16) { Y = 16*16; Vy = 0; }
   if (st == DEAD) { if (!t) gst = G_WIN; return; }                /* it goes on falling or sinking until it lies there */
   i = I->nd-1-(u8)(t >> 6); if (t >> 6 >= I->nd) i = 0; bo_f = I->die+i;
-  if (!(t & 7)) { fx_new(X_BOOM, cx+(vrnd() & 63)-32, bys+(G.h << 2)+(vrnd() & 63)-32, 0, 0); quake(6); sfx(t & 8 ? S_BOOM : S_BIGGORE); }
+  if (!(t & 7)) { fx_new(X_BOOM, cx+(vrnd() & 63)-32, bys+(G.h << 2)+(vrnd() & 63)-32, 0, 0); quake(6); sfx(t & 8 ? S_BOOM : S_BIGGORE); if (gore && who > 1) gore_burst(cx+(vrnd() & 31)-16, bys+(G.h << 2), t & 8 ? 3 : 1); }
   if (!t) { flash(2, 14); quake(30); sfx(S_BIGBOOM); for (i = 0; i != 6; i++) fx_new(X_BOOM, cx+(SX(i*11) >> 1), bys+(G.h << 2)+(SY(i*11) >> 1), 0, 0); GO(DEAD, 110); }
 }
 void boss_hit(u8 i, u8 dmg, u8 how) BANKED {
@@ -203,16 +205,17 @@ void boss_hit(u8 i, u8 dmg, u8 how) BANKED {
   if (!d) { if (!(tick & 3)) { sfx(S_CLINK); fx_new(X_SPARK, ex[i]-er[i], ey[i]+(vrnd() & 15)-8, 5, 0); } return; }
   d = (dmg*d) >> 3; if (!d) d = 1;
   if (who == 0 && i) { ghp[i-1] -= d; if (ghp[i-1] <= 0 && !gone[i-1]) { gone[i-1] = 1; fx_new(X_BOOM, ex[i], ey[i], 0, 0); fx_new(X_SMOKE, ex[i], ey[i]-8, 20, 0); sfx(S_BIGBOOM); quake(10); points(50); item_new(i == 1 ? I_CORES : I_MED, ex[i]-24, 60, 0); gold(0, 0, 255); } d >>= 1; }
+  if (gore && who > 1 && !(tick & 1)) gore_hit(i, bo_m ? 16 : 48);
   bo_hp -= d; pain += d; points(1); if (!(tick & 3)) sfx(S_HIT); if (!pain_f) pain_f = 8;
   d = bo_hp < 0 ? 0 : (u16)bo_hp; { u16 m = bo_max/44; u8 b = m ? d/m : 0; if (b > 44) b = 44; if (d && !b) b = 1; if (b != boss_bar) { boss_bar = b; hud_new = 1; } }
   if (bo_hp <= 0) { bo_hp = 0; bo_open = 0; st = DIE; t = (u8)(I->nd << 6)-1; if (I->nd > 3) t = 255; sto.on = 0; gold(0, 0, 255); slow_t = 60; flash(1, 14); sfx(S_BIGBOOM); song(0); for (i = np; i != NE; i++) if (en[i].kind) alien_hit(i, 250, 0, H_ALL); mk_n = 0; memset(mk_t, 0, 6); points(250); return; }
   if (st == STUN) return;
   if (rage < 2 && bo_hp < (rage ? bo_max/3 : bo_max/3*2)) { rage++; pain = bo_max; sfx(S_ROAR); }
-  if (pain > bo_max/5) { pain = 0; Vx = 0; sto.on = 0; GO(STUN, 130); bo_open = 1; gold(0, 0, 255); stop_t = 6; quake(16); flash(1, 5); sfx(S_BIGGORE); points(100); if (hard && !(rnd() & 3)) item_new(I_CORE, cx, 60, 0); else item_new(I_MED, cx, 60, 0); }
+  if (pain > bo_max/5) { pain = 0; Vx = 0; sto.on = 0; GO(STUN, 130); bo_open = 1; gold(0, 0, 255); stop_t = 6; quake(16); flash(1, 5); sfx(S_BIGGORE); if (gore && who > 1) gore_burst(ex[i], ey[i], 5); points(100); if (hard && !(rnd() & 3)) item_new(I_CORE, cx, 60, 0); else item_new(I_MED, cx, 60, 0); }
 }
 /* while it is stunned a soldier can get at it by hand, once */
 void boss_rip(void) BANKED {
-  u16 d = bo_max/14; if (!bo_open || st != STUN) return; bo_open = 0; if (d > (u16)bo_hp) d = bo_hp; bo_hp -= d-1; pain = 0; ripped(cx, bys+(G.h << 2), 1); gold(0, 0, 255); fx_new(X_BOOM, ex[pl[hand_].mark], ey[pl[hand_].mark], 0, 0); medal(MD_GIANT);
+  u16 d = bo_max/14; if (!bo_open || st != STUN) return; bo_open = 0; if (d > (u16)bo_hp) d = bo_hp; bo_hp -= d-1; pain = 0; ripped(cx, bys+(G.h << 2), 1); if (gore && who > 1) gore_burst(ex[pl[hand_].mark], ey[pl[hand_].mark], 9); gold(0, 0, 255); fx_new(X_BOOM, ex[pl[hand_].mark], ey[pl[hand_].mark], 0, 0); medal(MD_GIANT);
   { u8 i = 0; while (arm[i] == 0 && i < 2) i++; boss_hit(i, 1, H_HAND | H_ALL); } if (t > 50) t = 50;
 }
 void boss_next(void) BANKED { film(); }                      /* first in a step: the others take what it leaves of the blank */
@@ -229,6 +232,6 @@ void boss_step(void) BANKED {
   else switch (who) { case 0: b1(); break; case 1: b2(); break; case 2: b3(); break; case 3: b4(); break; case 4: b5(); break; case 5: b6(); break; case 6: b7(); break; }
   if (G.roam) { boss_move(); if (who != 3) { if (X < -24*16) { X = -24*16; Vx = 0; } i = 184-(G.w << 3); if (X > (i16)i << 4) { X = (i16)i << 4; Vx = 0; } } bxs = X >> 4; bys = Y >> 4; }
   marks_step(); parts();
-  if (pain_f && !PAL_BUSY) { pain_f--; if (G.roam && !light_t) { if (pain_f == 7) { copy_far(G.pb, G.p+56, bgp, 32); bg_new(); } else if (pain_f == 4) { copy_far(G.pb, G.p, bgp, 32); bg_new(); } } }
+  if (pain_f && !PAL_BUSY) { pain_f--; if (G.roam && !light_t) { if (pain_f == 7) { copy_far(G.pb, G.p+64, bgp, 32); bg_new(); } else if (pain_f == 4) { copy_far(G.pb, G.p, bgp, 32); bg_new(); } } }
   if (st < STUN) for (i = 0, q = pl; i != 2; i++, q++) if (q->act < A_TAG && !q->inv && q->act != A_DASH) for (r = 0; r != np; r++) if (er[r] > 5 && !(who == 4 && r == 2 && st != 2 && st != 4) && NEAR(PXH(q), ex[r], er[r]-4) && NEAR(chest(q), ey[r], eh[r]-1)) { soldier_hurt(i, 1, ex[r] > PXH(q)); break; }
 }

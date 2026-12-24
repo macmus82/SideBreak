@@ -125,13 +125,14 @@ FN void still(void) { level_show(); on = 40; frame(); }
 FN void wput(u8 x, u8 y, const char *s) { u8 *p = PR+((u16)(y-2) << 5)+x; while (*s) *p++ = heavy(*s++)-128; }
 FN void wrow(u8 y) { while (vq_left < 8) still(); vq(1, (u16)PR+((u16)(y-2) << 5), 0x9C00+((u16)y << 5), 2); }
 FN void wnum(u8 x, u8 y, u16 n) { char b[6]; u8 i = 5; b[5] = 0; do { b[--i] = '0'+n%10; n /= 10; } while (n); wput(x, y, b+i); }
+static const char *const gore_n[3] = { "OFF   ", "BLOODY", "BRUTAL" };
 u8 ui_pause(void) BANKED {
   u8 i, x, y, sure = 0, w0 = wy; char c[6];
   settle(); shake = 0; memset(PR, 72, 256); memset(PR+0xE0, 0x8F, 32); still(); for (y = 2; y != 9; y++) { while (vq_left < 8) still(); vq(1, (u16)PR+0xE0, 0x9C01+((u16)y << 5), 2); }
   if (gmode == 1) { wput(1, 2, "DEPTH"); wnum(7, 2, depth); } else wput(1, 2, place[stage]); c[0] = '0'+(u8)(secs/60)/10; c[1] = '0'+(u8)(secs/60)%10; c[2] = ':'; c[3] = '0'+(u8)(secs%60)/10; c[4] = '0'+(u8)(secs%60)%10; c[5] = 0; wput(14, 2, c);
   wput(1, 4, "CORES"); wnum(7, 4, cores); for (i = x = 0; i != 7; i++) if (logs & (1 << i)) x++; wput(11, 4, "LOGS"); wnum(16, 4, x); wput(17, 4, "/7");
   if (gst < G_BOSS && !bo_on && !(gmode & 6)) { char w[12]; word_(Y_D0+deal, w); wput(1, 5, "JOB:"); wput(6, 5, w); if (deal_st == 1) wput(17, 5, "OK"); else if (deal != 5) { i = deal_now(); wnum(i > 9 ? 17 : 18, 5, i > 99 ? 99 : i); } }
-  wput(1, 6, "START  GO ON"); wput(1, 7, "SELECT GIVE UP"); for (y = 2; y != 9; y++) wrow(y); still(); sfx(S_OK); for (; wy > 74; wy -= 9) still();
-  while (1) { still(); if (KEYS & J_START) { i = 0; break; } if (KEYS & J_SELECT) { if (sure) { i = 1; break; } sure = 1; sfx(S_WARN); wput(1, 7, "SELECT AGAIN: QUIT"); wrow(7); } }
+  wput(1, 3, "A GORE:"); wput(9, 3, gore_n[gore]); wput(1, 6, "START  GO ON"); wput(1, 7, "SELECT GIVE UP"); for (y = 2; y != 9; y++) wrow(y); still(); sfx(S_OK); for (; wy > 74; wy -= 9) still();
+  while (1) { still(); if (KEYS & J_START) { i = 0; break; } if (hit[me] & J_A) { opt = gore_next(); rec.opt = opt; gore_set(); wput(9, 3, gore_n[gore]); wrow(3); sfx(gore ? S_BIGGORE : S_OK); save_rec(); } if (KEYS & J_SELECT) { if (sure) { i = 1; break; } sure = 1; sfx(S_WARN); wput(1, 7, "SELECT AGAIN: QUIT"); wrow(7); } }
   sfx(S_BACK); for (; wy < w0; wy += 9) still(); wy = w0; still(); return i;
 }

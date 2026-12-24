@@ -50,7 +50,7 @@ FN void drop_in(void) {                                      /* back onto the sc
 static u8 out_t;
 void soldier_hurt(u8 i, u8 dmg, u8 right) BANKED {           /* right: it came from the right */
   soldier *q = pl+i; if (q->inv || q->act >= A_TAG) return;
-  hurts++; combo = 0; hud_new = 1; sfx(S_HURT); quake(7); flash(4, 5); stop_t = 5; q->beam = 0; q->rapid = 0;
+  hurts++; combo = 0; hud_new = 1; sfx(S_HURT); quake(7); flash(4, 5); stop_t = 5; q->beam = 0; q->rapid = 0; if (gore) gore_hero(i, right, dmg >= q->hp);
   if (dmg >= q->hp) { q->hp = 0; q->act = A_DOWN; q->t = 0; q->vx = right ? -0x180 : 0x180; q->vy = -0x2C0; q->gnd = 0; sfx(S_DOWN); gold(0, 0, 255); slow_t = 40; return; }
   q->hp -= dmg; q->act = A_HURT; q->t = 0; q->inv = hard ? 100 : 130; q->vx = right ? -0x100 : 0x100; q->vy = -0x1C0; q->gnd = 0; if (q->hp == 1 && i == cur) sfx(S_VITALS);
 }
@@ -76,7 +76,7 @@ FN void land_hard(u8 r, u8 dmg) {
 FN void jump(void);
 FN void cut(void) {                                          /* the blade: close, and it means it */
   u8 i, x = PXH(m)+(m->dir ? -13 : 13), y = PYH(m)-12;
-  for (i = 0; i != NE; i++) if (er[i] && NEAR(ex[i], x, 13+er[i]) && NEAR(ey[i], y, 15+eh[i])) { alien_hit(i, 34+(m->mk << 3), m->dir ? 16 : 48, H_HAND | H_ALL | H_PUSH); gain(4); stop_t = 3; }
+  for (i = 0; i != NE; i++) if (er[i] && NEAR(ex[i], x, 13+er[i]) && NEAR(ey[i], y, 15+eh[i])) { alien_hit(i, 34+(m->mk << 3), m->dir ? 16 : 48, H_HAND | H_ALL | H_PUSH | H_CUT); gain(4); stop_t = 3; }
   gold(x, y, 20);
 }
 FN u8 close_by(void) { u8 i, x = PXH(m)+(m->dir ? -11 : 11), y = PYH(m)-11; for (i = 0; i != NE; i++) if (er[i] && !(en[i].flags & (F_BOSS | F_HID)) && NEAR(ex[i], x, 9+er[i]) && NEAR(ey[i], y, 9+eh[i])) return 1; return 0; }

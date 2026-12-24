@@ -1,5 +1,5 @@
 """One stage or giant on the Chromatic's own core (about 5 pictures a second): a bot plays, writes the console would drop are counted, pictures are kept.
-usage: chroma.py stage stage|giant frames out.png [first piece]"""
+usage: chroma.py stage stage|giant frames out.png [first piece]; GORE=0, 1, 2: how much blood"""
 import os, sys, time
 os.environ['CORE'] = 'chroma'
 from bot import *
@@ -9,6 +9,7 @@ while g.get('wy') != 128 or g.get('gst') > 3 or k < 60:        # the start clear
     g.set('dbg_stage', n if what == 'stage' else 0); g.set('dbg_boss', n if what == 'giant' else 0); g.set('dbg_seg', seg); g.set('dbg_god', 1); g.run(1); k += 1
     if k == 40: g.watch()                                       # the console's own start-up program writes colours while it draws; not ours
     if k > 700: raise SystemExit(f'{what} {n}: BAD, never began')
+if os.environ.get('GORE'): i = int(os.environ['GORE']); g.set('opt', (39, 7, 23)[i]); g.set('gore', i)
 b = Bot(g, 3); ims = [g.shot()]; e = max(1, N//7); s0 = g.get('skipped'); cam = lambda: g.get('cam')+256*g.get('cam', 1)
 for f in range(N):
     if g.get('wy') == 128: g.hold(b.think())

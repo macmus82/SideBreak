@@ -40,7 +40,7 @@ void bg_new(void);
 #define PAL_BUSY (ready && pal_g)                        /* the blank hasn't copied the last colours yet: hands off */
 #define LC_GAME 0xE7                                      /* window map at 9C00, tiles at 8800, tall sprites */
 extern volatile u8 ready, frames, pal_g; extern u8 tick, vq_t, vq_e, vq_h, vq_left, cq_t, cq_e, cq_h, pal_new, hud_new, hud_go, wy, due, ly_new, ly_n;
-void settle(void); void post(void); u8 lines(void); u8 spent(void);
+void settle(void); void post(void); u8 lines(void); u8 spent(void); extern u8 vq_b; extern u16 __at(0xC0A0) barn[4];      /* vq_b: the bank of work RAM the next pieces come from (1); barn: colours of the status bar */
 #define P_BG 1
 #define P_OB 2
 void vq(u8 bank, u16 src, u16 dst, u8 n);          /* dst: bit 0 set = vram bank 1 */
@@ -122,7 +122,7 @@ enum { SH_NONE, SH_DROP, SH_FALL, SH_BLUE, SH_GOLD };         /* fall: heavy, co
 typedef struct { u8 k, t; i8 vx; u16 x; i8 vy; u16 y; } shot;
 extern shot __at(0xC480) sh[NS]; extern u8 __at(0xC580) box[4]; extern u8 __at(0xC590) shl[NS];
 #define NF 14
-enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_POP, X_BOOM, X_DUST };      /* pop: a small burst without a piece of video memory of its own */
+enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_POP, X_BOOM, X_DUST, X_FIRE };      /* pop: a small burst without a piece of video memory of its own */
 typedef struct { u8 k, x, y, t, a, p, q, m; } effect;
 extern effect __at(0xC300) fx[NF];
 #define NP 6
@@ -140,6 +140,9 @@ void soldiers_init(void) BANKED; void soldiers_step(void) BANKED; void soldier_h
 void bullets_step(void) BANKED; void shoot_gun(soldier *m, u8 i) BANKED; void blast(u8 x, u8 y, u8 r, u8 dmg) BANKED;
 void aliens_step(void) BANKED; void aliens_clear(void) BANKED; u8 alien_new(u8 kind, u8 x, u8 y, u8 arg) BANKED; void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED; void alien_gone(u8 i) BANKED; void troop_think(void) BANKED;
 #define H_FIRE 1
+#define H_CUT 2                                              /* these three only say what it was, for the blood: a blade or a beam; a ball of the spread gun; both bits: the machine gun */
+#define H_BALL 4
+#define H_MINI 64
 #define H_PUSH 8
 #define H_HAND 16
 #define H_BLAST 32
@@ -151,7 +154,7 @@ u8 item_new(u8 k, u8 x, u8 y, u8 a) BANKED; void items_step(void) BANKED;
 typedef struct { u8 on; u16 left; struct { u8 a, s, c, n; } l[2]; } storm_t;
 extern storm_t sto; extern u8 charge, gold_n, sky_t, sky_x, sky_y, near_t, capt; void shoot(u8 k, u8 x, u8 y, u8 ang, u8 v) BANKED; void shots_step(void) BANKED;
 void gain(u8 n); void gold(u8 x, u8 y, u8 r) BANKED; void strike(u8 x, u8 y) BANKED; void storm_begin(u8 n, u16 t) BANKED; void storm_run(u8 x, u8 y) BANKED; void storm_step(void) BANKED; void storm_clear(void) BANKED; void captain_new(u8 i) BANKED; void captain_dead(u8 x, u8 y) BANKED;
-u8 scan(u8 x, u8 y); u8 cell_get(u8 n); u8 cell_big(void); void cell_free(u8 c, u8 n); extern u8 cells[40];
+u8 scan(u8 x, u8 y); u8 cell_get(u8 n); u8 cell_big(void); void cell_free(u8 c, u8 n); extern u8 cells[40], cell_was, cell_hot;
 void copy32(const void *from, void *to); void bullets_fly(void); void shots_fly(void); void aliens_draw(void); void bullets_draw(void); void shots_draw(void);
 extern u8 sh_ev, bu_ev, rot, shx, shy; extern u8 __at(0xFFD0) shot_look[10];
 
@@ -168,3 +171,8 @@ void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED
 void fade_out(void) BANKED; void fade_in(void) BANKED; void play(void) BANKED;
 enum { Y_NONE, Y_STAGE1, Y_STAGE2, Y_STAGE3, Y_STAGE4, Y_STAGE5, Y_STAGE6, Y_STAGE7, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_HOLD, Y_CLEAR, Y_GO, Y_CAPTAIN, Y_CHECK, Y_PATCHED, Y_STRONGER, Y_LOG, Y_CORES, Y_RAPID, Y_BARRIER, Y_SKYFIRE, Y_FULL, Y_LOST, Y_RUN, Y_G0, Y_G1, Y_G2, Y_G3, Y_G4, Y_G5, Y_G6, Y_G7, Y_H1, Y_H2, Y_H3, Y_H4, Y_H5, Y_H6, Y_H7, Y_H8, Y_H9, Y_H10, Y_TIDE, Y_STORM, Y_RIP = Y_STORM+14, Y_PARRY, Y_FEVER, Y_DEAL, Y_DEALOK, Y_D0, Y_MEDAL = Y_D0+6, Y_M0, Y_H11 = Y_M0+N_MEDAL, Y_H12, Y_H13, Y_H14, Y_ONEUP, Y_GETUP };
 void snd_tick(void);
+/* ---------------------------------------------------------------- blood: src/gore.c. Only pictures: the game never knows how much of it there is */
+extern u8 gore, lc_n, gore_t, load; extern u8 cs_[NE];              /* 0 none, 1 blood, 2 brutal; the dead who are still about longer than the game itself keeps them; lines its last painting took; lines a step and its picture take in this fight; how each of the dead falls (128: such a one) */
+extern u16 cols; extern u8 __at(0xDE80) sn_[32]; extern u8 __at(0xDEA0) uk_[32];      /* which piece (segs) each column of the map shows, and on the way up each row; there also which row of tiles it has */
+void gore_opt(void) BANKED; void gore_new(u8 bank, const u8 *p, u8 mode, u8 top) BANKED; void gore_room(const giant_t *g) BANKED; void gore_pal(void) BANKED; void gore_set(void) BANKED; void gore_draw(void) BANKED;
+void gore_hit(u8 i, u8 ang) BANKED; u8 gore_die(u8 i, u8 ang, u8 how) BANKED; u8 gore_body(void) BANKED; u8 gore_evict(void) BANKED; void gore_hero(u8 i, u8 right, u8 dead) BANKED; void gore_burst(u8 x, u8 y, u8 n) BANKED;
