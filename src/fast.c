@@ -1045,11 +1045,14 @@ void weather_draw(void) __naked NONBANKED {
     pop af
 3$:
     ld (hl+), a
-    ld (de), a
     ld a, c
     cp a, #168
     jr nc, 5$
+    dec hl                 ; only now: nobody clears half a sprite behind the last one
+    ld a, (hl+)
+    ld (de), a
     inc e
+    ld a, c
     ld (de), a
     inc e
     ld a, (_wx_t)

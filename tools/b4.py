@@ -4,7 +4,7 @@ picture's lower edge (its last row stands on the edge of the wagon). Weak: the t
 import numpy as np
 from giant import *
 from paint import Paint, tone
-NAME = 'RAILWORM'; W, H = 13, 12; ROAM = True; AT = (6, 1); BG = (6, 8, 26)
+NAME = 'RAILWORM'; W, H = 13, 12; ROAM = True; CEIL = 16; AT = (6, 1); BG = (6, 8, 26)
 PLAN = 'G 0 31 13; P 3 6 9; P 13 16 9'
 STEEL, IRON, CHIT, CHI2, RUST, TOOTH, FLESH, FIRE, LAMP, GLASS, WOOD, THRO = range(1, 13)
 MAT = {STEEL: M((150, 170, 206), 1., dirt=.7, bump=.15, scale=5, gloss=20, rim=.3), IRON: M((56, 70, 112), .8, dirt=.7, bump=.2, scale=4, rim=.4, gloss=20), CHIT: M((206, 54, 34), .7, dirt=.8, bump=.45, scale=4, rim=.05, gloss=16), CHI2: M((92, 14, 24), .4, dirt=.8, bump=.5, scale=3.5, rim=.05),
@@ -58,13 +58,19 @@ def frame(i):
     return img, mask, [(*w(m.head), 17, 18), (*w(m.neck), 16, 11)]
 def arena():
     """above: the night, clouds torn by the speed, the wire and its hangers; below: the roof of an ore wagon"""
-    p = Paint(160, 128, seed=4); p.wrap = False; x, y = p.x, p.y; n = p.noise(5, 3, sx=5.); n2 = p.noise(9, 3); r = np.random.default_rng(6)
+    a = ground(); a[:16] = np.tile(ceiling()[:16], (1, 2, 1))[:, :160]; return a
+def ceiling():
+    """it rushes by: 128 pixels wide, and its ends meet"""
+    p = Paint(128, 128, seed=4); x, y = p.x, p.y; n = p.noise(5, 3, sx=5.); r = np.random.default_rng(6)
     p.RGB[:] = np.array((16, 22, 62))/255; p.G[:] = np.array((.02, .03, .11)); c = np.clip((n-.50)*5, 0, 1)*np.clip((17-y)/9, .25, 1); p.G += c[..., None]*np.array((.16, .22, .52))
-    for k in range(16): p.paint(p.disc(r.uniform(2, 158), r.uniform(1, 11), r.choice((.5, .7))), (200, 210, 255), glow=(170, 180, 240))
+    for k in range(13): p.paint(p.disc(r.uniform(2, 126), r.uniform(1, 11), r.choice((.5, .7))), (200, 210, 255), glow=(170, 180, 240))
     p.slab(-9, 1.6, 169, 3.4, 9, (96, 112, 160), spec=.6); p.slab(-9, 12.8, 169, 15.4, 12, (128, 150, 200), spec=.8)                    # the wires
-    for k in range(6):
-        X = 10+k*30; p.cable([(X-9, 3), (X, 13)], (90, 106, 150), .9, 10); p.cable([(X+9, 3), (X, 13)], (90, 106, 150), .9, 10); p.slab(X-2, 9, X+2, 15.8, 15, (150, 170, 214), spec=.7)
+    for k in range(4):
+        X = 16+k*32; p.cable([(X-9, 3), (X, 13)], (90, 106, 150), .9, 10); p.cable([(X+9, 3), (X, 13)], (90, 106, 150), .9, 10); p.slab(X-2, 9, X+2, 15.8, 15, (150, 170, 214), spec=.7)
         for q in (4.4, 6.6, 8.6): p.blob(X, q, 2.7, 2, (214, 120, 52), .7, 1.6, 12)                          # insulators
+    p.sun((-.35, -.75, .6), (180, 200, 255), .85); p.amb = np.array((.22, .26, .42)); return tone(p.render(), 1.4)
+def ground():
+    p = Paint(160, 128, seed=4); p.wrap = False; x, y = p.x, p.y; n2 = p.noise(9, 3)
     f = y > 103.9; p.H[f] = 6; p.G[f] = 0; p.RGB[f] = np.array((62, 72, 104))/255; u = x % 10; w = f & (y > 111) & (y < 122); p.H[w] = (9+2.6*np.cos((u-5)*.628))[w]; p.RGB[w] = (np.array((74, 86, 124))/255*(.7+.6*n2)[..., None])[w]; p.S[w] = .5        # corrugated iron
     p.slab(-9, 104, 169, 111, 15, (96, 110, 150), spec=.5); p.paint((y >= 104) & (y < 106.2), (222, 232, 255), h=17, spec=.6); [p.paint(p.disc(k*8+4, 108.8, 1.), (190, 204, 240), add=.8) for k in range(20)]
     p.slab(-9, 121.4, 169, 129, 14, (54, 62, 94), spec=.4); m = (y > 123) & (y < 127.4); p.stripes(m, (226, 150, 44), (34, 30, 44), 10)

@@ -7,13 +7,14 @@
   FILM       [(name, {arguments}), ...] in the order of the game; frames of one name follow each other
   frame(i)   -> (picture H*8 x W*8 x 3, 0..1; mask, True where the giant is; parts [(x, y, half width, half height), ...] places to hit)
   arena()    -> picture 128 x 160 x 3, 0..1 (one that goes about: rows 2-12 don't matter, they become BG)
+  CEIL       the ceiling runs by (src/boss.c): it repeats after so many columns
   PLAN       where one can stand, in the words of plans.py, 20 columns wide
 gen_boss.py 3 picture.png [frames]   shows it as the console will."""
 import importlib, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import plans, quant
-from gen_level import colmajor, _err, pals, CM
+import plans, quant, seam
+from gen_level import colmajor, pals, CM
 from pack import cached, ROOT
 FILMS = {n: [(w.split('*')[0], int(w.split('*')[1])) for w in t.split()] for n, t in {1: 'shut*2 open*2 fire*2 shutb*2 openb*2 fireb*2 die*3', 2: 'idle*2 walk*6 aim*1 fire*2 crouch*1 jump*1 land*1 stun*2 die*3', 3: 'idle*4 spit*2 lay*2 pounce*2 stun*2 die*3',
     4: 'idle*4 wind*1 bite*2 spit*2 stun*2 die*3', 5: 'idle*2 walk*6 wind*1 punch*2 crouch*1 jump*1 land*1 throw*2 stun*2 die*3', 6: 'idle*3 left*1 mid*1 right*1 all*2 hurt*1 die*3', 7: 'idle*4 raise*2 cast*2 swoop*2 scream*2 stun*2 die*4'}.items()}      # what src/boss.c counts on
@@ -21,23 +22,8 @@ W_ = quant.W; NPARTS = 4; JOBS = int(os.environ.get('JOBS', 5))
 def mod(n): return importlib.import_module(f'b{n}')
 def frame(n, i): f, k, p = mod(n).frame(i); return np.asarray(f, np.float32), np.asarray(k, bool), [tuple(int(round(v)) for v in q) for q in p]
 def _frame(a): n, i = a; return cached(f'giant{n}', ['rt.py', 'giant.py', 'paint.py', f'b{n}.py'], frame, n, i)
-def fit(T, npal, bg, seed, it=14):
-    """palettes for tiles; with bg their first colour is fixed"""
-    r = np.random.default_rng(seed); X = T@W_; F = np.hstack([np.median(X, 1), X.std(1)]); C = quant._km(F, npal, seed); own = ((F[:, None]-C)**2).sum(-1).argmin(1); P = np.zeros((npal, 4, 3)); k = 0 if bg is None else 1
-    for t in range(it):
-        for p in range(npal):
-            Y = X[own == p].reshape(-1, 3)
-            if not len(Y): continue
-            if len(Y) > 6000: Y = Y[r.choice(len(Y), 6000, False)]
-            if t == 0: 
-                if k: b = np.asarray(bg)@W_; Z = Y[((Y-b)**2).sum(-1) > .003]; P[p] = np.vstack([b, quant._km(Z if len(Z) > 50 else Y, 3, seed+p)])
-                else: P[p] = quant._km(Y, 4, seed+p)
-            for _ in range(2):
-                a = ((Y[:, None]-P[p])**2).sum(-1).argmin(1)
-                for j in range(k, 4):
-                    if (a == j).any(): P[p][j] = Y[a == j].mean(0)
-        E = np.stack([((X[:, :, None]-P[p])**2).sum(-1).min(-1).sum(-1) for p in range(npal)], 1); own = E.argmin(1)
-    return E.min(1).sum(), np.round(np.clip(P@np.linalg.inv(W_), 0, 1)*31)/31
+def fit(a): T, k, NB, m, sd, pin, dit = a; return seam.master(T, k, NB, m, None, None, 2., (sd,), pin=pin, dit=dit)
+def among(NB, keep): b = np.full(len(NB)+1, -1); b[np.where(keep)[0]] = np.arange(keep.sum()); return b[NB[keep]]      # neighbours when only some tiles are left
 def make(n):
     m = mod(n); w, h = m.W, m.H; N = len(m.FILM); assert w*h <= 168, 'too many tiles'
     with ProcessPoolExecutor(JOBS) as ex:
@@ -45,30 +31,40 @@ def make(n):
         if m.ROAM: A[16:104] = bg
         c, q = m.AT; crop = np.broadcast_to(bg, (h*8, w*8, 3)) if m.ROAM else A[q*8:(q+h)*8, c*8:(c+w)*8]; I = [np.where(k[..., None], np.clip(f, 0, 1), crop) for f, k, _ in F]
         T = [quant.split(i) for i in I]; blank = [quant.split(np.repeat(k[..., None], 3, 2)*1.)[..., 0].max(1) < .5 if m.ROAM else np.zeros(w*h, bool) for _, k, _ in F]; TA = quant.split(A); rows = np.arange(320)//20
+        NA = seam.grid(16, 20); X = np.concatenate(T); XB = np.concatenate(blank); NX = np.concatenate([seam.grid(h, w, i*w*h) for i in range(N)]); out = []; ia = np.zeros((320, 64), int); oa = np.zeros(320, int)
+        few = np.isin(np.arange(N*w*h)//(w*h), np.arange(0, N, max(1, N//8)))      # the palettes come from some of the pictures
+        def many(T, k, NB, ms, pin, dit): return min(ex.map(fit, [(T, k, NB, m, sd, pin, dit) for m in ms for sd in range(3)]), key=lambda e: e[2])[0]
         if m.ROAM:
-            use = (rows < 2) | (rows > 12); X = np.concatenate([t[~b] for t, b in zip(T, blank)]); X = X[r.choice(len(X), min(2400, len(X)), False)]
-            PB = min(ex.map(fit, [X]*5, [4]*5, [bg]*5, range(5)), key=lambda e: e[0])[1]; PA = min(ex.map(fit, [TA[use]]*5, [3]*5, [None]*5, range(5)), key=lambda e: e[0])[1]; PAL = np.concatenate([PB, PA]); pb = range(4); pa = range(4, 7)
+            use = (rows < 2) | (rows > 12); NA[20:40, 1] = -1; NA[260:280, 0] = -1; q = few & ~XB; PB = many(X[q], 4, among(NX, q), (7, 9, 11), bg, 0.); PA = many(TA[use], 3, among(NA, use), (6, 8, 10), None, .4); PAL = np.concatenate([PB, PA])
+            oa[use] = seam.choose(TA[use], PA, among(NA, use), 2*seam.calm(TA[use]), dit=.4)+4; ia[use] = quant.indices(TA[use], PAL, oa[use], .4); q = ~XB; own = np.zeros(len(X), int); ix = np.zeros((len(X), 64), int); own[q] = seam.choose(X[q], PB, among(NX, q), 2*seam.calm(X[q]), dit=0.); ix[q] = quant.indices(X[q], PAL, own[q])
         else:
-            X = np.concatenate(T); X = np.concatenate([X[r.choice(len(X), min(2000, len(X)), False)], TA, TA]); PAL = min(ex.map(fit, [X]*5, [7]*5, [None]*5, range(5)), key=lambda e: e[0])[1]; pb = pa = range(7)
-    def q_(t, ps, dit): own = np.array(list(ps))[_err(t, PAL[list(ps)]).argmin(1)]; return quant.indices(t, PAL, own, dit), own
-    ia, oa = q_(TA, pa, .4); out = []
-    if m.ROAM: k = (rows > 1) & (rows < 13); ia[k] = 0; oa[k] = 0
-    for t, b in zip(T, blank): ix, own = q_(t, pb, 0. if m.ROAM else .25); ix[b] = 0; own[b] = 0; out.append((ix, own, b))
+            nx = among(NX, few); Z = np.concatenate([TA, X[few]]); NZ = np.concatenate([NA, nx+320*(nx >= 0)]); PAL = many(Z, 7, NZ, (12, 15, 18), None, .4)
+            oa = seam.choose(TA, PAL, NA, 2*seam.calm(TA), dit=.4); ia = quant.indices(TA, PAL, oa, .4); cell = (np.arange(w*h)//w+q)*20+np.arange(w*h) % w+c; same = np.abs(X-np.tile(TA[cell], (N, 1, 1))).max((1, 2)) < .004      # where the giant isn't, nothing may change from picture to picture
+            own = seam.choose(X, PAL, NX, 2*seam.calm(X), own=np.tile(oa[cell], N).astype(np.int64), dit=.4, held=same); ix = quant.indices(X, PAL, own, .4)
+        for i in range(N): k = slice(i*w*h, (i+1)*w*h); out.append((ix[k], own[k], blank[i]))
     return dict(PAL=PAL, arena=(ia, oa), film=out, parts=[p for *_, p in F])
-def get(n): m = mod(n); return cached(f'boss{n}', ['rt.py', 'giant.py', 'paint.py', 'quant.py', 'gen_boss.py', f'b{n}.py'], make, n)
+def get(n): m = mod(n); return cached(f'boss{n}', ['rt.py', 'giant.py', 'paint.py', 'quant.py', 'seam.py', 'gen_boss.py', f'b{n}.py'], make, n)
+def lights(PAL, roam):
+    """the five states of the light. When one that goes about is hit, only the giant lights up, not the darkness around it"""
+    b = bytearray(pals(PAL))
+    if roam:
+        for p in range(4): b[56+p*8:58+p*8] = b[p*8:p*8+2]
+    return bytes(b)
 def build(pk):
     rows = []
     for n in range(1, 8):
         k = 0
         for f, c in FILMS[n]: pk.define(f'B{n}_{f.upper()}', k); k += c
         assert [f for f, _ in mod(n).FILM] == [f for f, c in FILMS[n] for _ in range(c)], f'b{n}: the film is not what the game counts on'
-        m = mod(n); D = get(n); w, h = m.W, m.H; g, _ = plans.grid(m.PLAN); g = CM[g[:, :20]].astype(np.uint8); g[:13] *= not m.ROAM; ia, oa = D['arena']; pb, pa = pk.add('_bpal', pals(D['PAL'])); film = b''; WI = np.array([c if c < 20 else 19 if c < 26 else 0 for c in range(32)])
+        m = mod(n); D = get(n); w, h = m.W, m.H; g, _ = plans.grid(m.PLAN); g = CM[g[:, :20]].astype(np.uint8); g[:13] *= not m.ROAM; ia, oa = D['arena']; pb, pa = pk.add('_bpal', lights(D['PAL'], m.ROAM)); film = b''; WI = np.array([c if c < 20 else 19 if c < 26 else 0 for c in range(32)]); WC = np.arange(32) % m.CEIL if hasattr(m, 'CEIL') else WI
         # the place: its tiles from number 1 on, its walls, its map. For one that goes about: seven rows for the second map (ceiling, floor), else all of it but the giant's own cells
         oa = oa.reshape(16, 20); num = np.zeros((16, 20), int); use = np.zeros((16, 20), bool)
         if m.ROAM: use[:2] = use[13:] = True
         else: use[:] = True; use[m.AT[1]:m.AT[1]+h, m.AT[0]:m.AT[0]+w] = False
         num[use] = np.arange(1, use.sum()+1); ab, aa = pk.add('_barena', quant.enc(ia[use.ravel()])); sel = [1, 0, 1, 13, 14, 15, 15] if m.ROAM else range(16); two = lambda t, a: (t & 255).astype(np.uint8).tobytes()+(a | (t >> 8) << 3).astype(np.uint8).tobytes()
-        cb, ca = pk.add('_bplan', g[:, WI].tobytes()+two(num[sel][:, WI], oa[sel][:, WI]))
+        Z = [np.concatenate([z[sel[:3]][:, WC], z[sel[3:]][:, WI]]) if m.ROAM else z[:, WI] for z in (num, oa)]
+        if m.ROAM: Z[1][6] |= 0x40                            # below the picture: the last row upside down
+        cb, ca = pk.add('_bplan', g[:, WI].tobytes()+two(*Z))
         for (ix, own, blank), parts in zip(D['film'], D['parts']):      # places to hit; tiles; its rows of the map for either half of the video memory (and seen in a mirror)
             k = (np.cumsum(~blank)-1).reshape(h, w); bl = blank.reshape(h, w); ow = own.reshape(h, w); hd = b''
             for p in range(NPARTS): hd += bytes(max(0, min(255, v)) for v in (parts[p] if p < len(parts) else (0, 0, 0, 0)))

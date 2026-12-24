@@ -41,6 +41,11 @@ void tim_isr(void) __naked NONBANKED {
     push af
     ld a, #1
     ldh (_SVBK_REG + 0), a
+    ldh a, (_IE_REG + 0)   ; the lines of the picture must not wait: this takes longer than one of them. All else must
+    push af
+    ld a, #0x02
+    ldh (_IE_REG + 0), a
+    ei
     ld d, #0
     ld hl, #_mtick
     inc (hl)
@@ -130,6 +135,7 @@ void tim_isr(void) __naked NONBANKED {
     ld l, c
     ld a, #1
     ld (_wav_on), a
+    di                     ; the next 32 samples in one go
     ldh a, (_NR51_REG + 0)
     ld b, a
     and a, #0xBB
@@ -151,6 +157,9 @@ void tim_isr(void) __naked NONBANKED {
     ldh a, (__current_bank)
     ld (#0x2000), a
 9$:
+    di
+    pop af
+    ldh (_IE_REG + 0), a
     pop af
     ldh (_SVBK_REG + 0), a
     pop de

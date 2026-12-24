@@ -3,10 +3,10 @@ exchanges those that have left the screen."""
 import importlib, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import plans, themes, quant, skies
+import plans, themes, quant, skies, seam
 from paint import Paint, tone
 from pack import cached
-CM = np.array([0, 1, 2, 4, 9], np.uint8); JOBS = int(os.environ.get('JOBS', 5)); NO = {s.name: i for i, s in enumerate(plans.STAGES)}
+CM = np.array([0, 1, 2, 4, 9], np.uint8); JOBS = int(os.environ.get('JOBS', 5)); PIECE = 'tone'; NO = {s.name: i for i, s in enumerate(plans.STAGES)}
 STATES = [lambda c: c, lambda c: np.clip(c*1.32+np.array((.10, .06, .01)), 0, 1), lambda c: np.clip(c*1.5+np.array((.12, .16, .26)), 0, 1), lambda c: c*np.array((.30, .34, .52)), lambda c: np.clip(c*np.array((1.25, .55, .5))+np.array((.08, 0, 0)), 0, 1)]
 def look(theme):
     """the painter and the sky of a place: stage 1 has them in themes.py and skies.py, s2 to s7 are modules of their own"""
@@ -14,7 +14,7 @@ def look(theme):
     m = importlib.import_module(theme); return m.paint, getattr(m, 'sky', None), ['themes.py', theme+'.py']
 def piece(theme, gain, txt, deco, seed, up):
     g, _ = plans.grid(txt, up); p = Paint(g.shape[1]*8, g.shape[0]*8, seed=seed); p.wrap = not up; look(theme)[0](p, g, dict(deco)); return tone(p.render(), gain)
-def _piece(a): return cached('piece-'+a[0], ['paint.py', 'gen_level.py']+look(a[0])[2], piece, *a, key=repr(a))
+def _piece(a): return cached('piece-'+a[0], ['paint.py']+look(a[0])[2], piece, *a, key=repr(a)+PIECE)
 def jobs(i): s = plans.STAGES[i]; return [(s.theme, s.gain, t, tuple(sorted(d.items())), 100*NO[s.name]+k, s.up) for k, (t, d) in enumerate(s.segs)]
 def colmajor(a, w): """rows x columns things -> column by column"""; return a.reshape(a.shape[0]//w, w, *a.shape[1:]).swapaxes(0, 1).reshape(a.shape)
 TIDE = [(8, 40, 24), (30, 120, 30), (120, 214, 40), (226, 255, 140)]
@@ -25,27 +25,35 @@ def tide():
     b = [(9, 11), (30, 13), (47, 10), (20, 9)]
     for i, j in b: v[(np.hypot(x-i, y-j) < 1.6)] = 2; v[j-1, i-1] = 3
     return v.reshape(2, 8, 8, 8).swapaxes(1, 2).reshape(-1, 64).astype(np.uint8)
-def quantise(ims, seed=0, npal=7, sky=None):
-    """pictures that share their palettes -> palettes, and for each: tiles (n x 64), palette of each"""
-    T = [quant.split(i) for i in ims]; A = np.concatenate(T); r = np.random.default_rng(seed); wt = np.ones(len(A))
-    if sky is not None: wt[-len(T[-1]):] = 2.
-    pick = r.choice(len(A), min(2600, len(A)), False); best = None
-    for sd in range(3):
-        PAL, _ = quant.palettes(A[pick], npal, sd, 12, wt[pick]); E = _err(A[pick], PAL); e = (E.min(1)*wt[pick]).sum(); best = (e, PAL) if best is None or e < best[0] else best
-    PAL = best[1]; out = []
-    for t in T: own = _err(t, PAL).argmin(1); out.append((quant.indices(t, PAL, own, .5), own))
+def quantise(ims, seed, npal, rows, nb=0, bands=(), fixed=None):
+    """pictures that share their palettes -> palettes, and for each: tiles (n x 64), palette of each. rows: tiles in a row; nb: rows of sky,
+    whose picture is the last one. The sky has two palettes of its own, so that nothing in it falls apart"""
+    T = [quant.split(i) for i in ims]; NB = []; n = 0; first = None; so = None
+    if nb:
+        N = seam.grid(nb, 32, 0, True); y = 0
+        for b in bands[:-1]:                               # each band moves at its own speed: nobody is a neighbour across the border
+            y += b[0]
+            if y < nb: N[(y-1)*32:y*32, 1] = -1; N[y*32:(y+1)*32, 0] = -1
+        if fixed is not None: first = np.round(np.array(fixed)/255*31)/31; so = seam.choose(T[-1], first, N, 3*seam.calm(T[-1]))
+        else: first, so = seam.best(T[-1], 2, N, None, 3., .03, 24)
+    G = T[:-1] if nb else T
+    for t in G: g = seam.grid(len(t)//rows, rows, n); g[:nb*rows] = -1; g[nb*rows:(nb+1)*rows if nb else 0, 0] = -1; NB.append(g); n += len(t)
+    A = np.concatenate(G); wt = np.concatenate([np.where(np.arange(len(t)) < nb*rows, 1e-6, 1.) for t in G]); keep = np.where(wt > .5)[0]; back = np.full(len(A), -1); back[keep] = np.arange(len(keep)); N = np.concatenate(NB)[keep]; N = np.where(N >= 0, back[N], -1)
+    k = npal-(2 if nb else 0); PAL, own = seam.best(A[keep], k, N, None, 2., .02, 4, first)
+    PAL, own, _ = min((seam.master(A[keep], k, N, m, first, None, 2., sd, start=P) for m, sd, P in ((8, (0, 1), PAL), (4, (0,), PAL), (12, (0, 1), None), (14, (0, 1), None))), key=lambda t: t[2]); full = np.zeros(len(A), int); full[keep] = own; out = []; n = 0
+    for t in G: o = full[n:n+len(t)]; n += len(t); out.append((quant.indices(t, PAL, o, .5), o))
+    if nb: out.append((quant.indices(T[-1], PAL, so, .5), so))
     return PAL, out
-def _err(T, PAL): T = T@quant.W; return np.stack([((T[:, :, None]-(PAL[p]@quant.W)[None, None])**2).sum(-1).min(-1).sum(-1) for p in range(len(PAL))], 1)
 def do_stage(i):
     s = plans.STAGES[i]; ims = [_piece(a) for a in jobs(i)]; nb = sum(b[0] for b in s.bands)
     for m in ims: m[:nb*8] = m[nb*8:nb*8+1]*0          # hidden behind the sky
     if nb: ims.append(look(s.theme)[1](nb*8))
-    PAL, q = quantise(ims, i, 6 if s.up else 7, sky=nb or None)
+    PAL, q = quantise(ims, i, 6 if s.up else 7, 20 if s.up else 32, nb, s.bands, getattr(look(s.theme)[1], 'pal', None) if nb else None)
     if s.up: PAL = np.concatenate([PAL, np.array(TIDE)[None]/255])      # the last one is the tide's
     return PAL, q, ims
 def words(P): c = quant.to555(P).reshape(-1, 3); return (c[:, 0] | c[:, 1] << 5 | c[:, 2] << 10).astype('<u2').tobytes()
 def pals(PAL): return b''.join(words(f(PAL)) for f in STATES)
-def one(i): s = plans.STAGES[i]; return cached('stage-'+s.theme, ['paint.py', 'quant.py', 'gen_level.py', 'skies.py']+look(s.theme)[2], do_stage, i, key=repr((s.theme, s.gain, s.bands, s.segs)))
+def one(i): s = plans.STAGES[i]; return cached('stage-'+s.theme, ['paint.py', 'quant.py', 'seam.py', 'gen_level.py', 'skies.py']+look(s.theme)[2], do_stage, i, key=repr((s.theme, s.gain, s.bands, s.segs)))
 def build(pk):
     N = range(len(plans.STAGES))
     with ProcessPoolExecutor(JOBS) as ex:              # the pieces first, all at once; then the stages

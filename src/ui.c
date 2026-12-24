@@ -8,10 +8,10 @@ void ui_story(u8 a, u8 b) BANKED { u8 i; for (; a <= b; a++) { picture(a); lit_(
 
 /* ---------------------------------------------------------------- the cartridge's memory. Two places take turns: the newest one that adds up counts, so
    the power can go at any moment and at most the last stretch is lost */
-save_t __at(0xD600) sv; rec_t __at(0xD680) rec; u8 opt;
+save_t __at(0xD600) sv; rec_t __at(0xD680) rec; med_t __at(0xD6C0) med; u8 opt;
 #define SLOT(i) ((u8 *)(0xA000+((u16)(i) << 8)))
 FN u16 sum(const u8 *p, u8 n) { u8 a = 0x5A, b = 0xC3; while (n) { a += *p++; b += a; b = b << 1 | b >> 7; n--; } return a | (u16)b << 8; }
-static u8 seq_[3], at_[3], alone;                           /* alone: the cable went, this game is nobody's to save */
+static u8 seq_[4], at_[4], alone;                           /* alone: the cable went, this game is nobody's to save */
 FN u8 get_(u8 s, void *to, u8 n) {                           /* n: size with counter and sum at the end */
   u8 i, g, r = 255; ENABLE_RAM; SWITCH_RAM(0);
   for (i = 0; i != 2; i++) { u8 *p = SLOT(s+i); if (p[0] != 0x53 || (p[n-2] | (u16)p[n-1] << 8) != sum(p, n-2)) continue; g = p[1]; if (r == 255 || (i8)(g-seq_[s >> 1]) > 0) { r = i; seq_[s >> 1] = g; } }
@@ -23,9 +23,11 @@ FN void set_(u8 s, void *from, u8 n) {
 }
 void save_game(void) BANKED { if (lk_why) alone = 1; if (!alone) set_(co ? 4 : 0, &sv, sizeof sv); }      /* games for two have their own place */
 void save_rec(void) BANKED { set_(2, &rec, sizeof rec); }
+void save_med(void) BANKED { set_(6, &med, sizeof med); }
+u8 medals(void) BANKED { u8 n = 0; u16 g = med.got; while (g) { n += (u8)g & 1; g >>= 1; } return n; }
 void ui_home(void) BANKED { alone = lk_why = 0; if (!get_(0, &sv, sizeof sv)) memset(&sv, 0, sizeof sv); }                 /* the game for one is the one to go on with */
 void ui_boot(void) BANKED {
-  black = 1; at_[0] = at_[1] = at_[2] = 1; seq_[0] = seq_[1] = seq_[2] = 0; ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC; seq_[1] = 0; } opt = rec.opt; mus_on = opt & O_MUSIC ? 1 : 0;
+  black = 1; memset(at_, 1, 4); memset(seq_, 0, 4); ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC; seq_[1] = 0; } if (!get_(6, &med, sizeof med)) memset(&med, 0, sizeof med); opt = rec.opt; mus_on = opt & O_MUSIC ? 1 : 0;
   vq(ART(FX), 0x8200, 32); now_(); vq(ART(FX)+512, 0x8400, 64); now_();
 }
 
@@ -53,6 +55,19 @@ FN void options(void) {
   }
 }
 void ui_log(u8 n) BANKED { picture(PIC_LOG); clear(12, 6); bold(4, 12, "LOG   OF 7", TXT); tm_[(12 << 5)+8] = 228+n; lit_(); sfx(S_EVID); page(log_t[n], 13); dark_(); }
+/* the medals: which ones, and how to get the one that is pointed at */
+static const char *const md_t[N_MEDAL] = { "Tap B at an alien\nthat staggers.", "Rip 25 aliens in\none stage.", "A chain of 15\nkills.", "A chain of 40\nkills.", "Parry 10 times in\none stage.", "A stage without\none hit.", "Rip a giant that\nis stunned.", "Rank S in any\nstage.", "Do what a contract\nasks for.", "Own all eight\nweapons.", "A stage with two\nconsoles.", "Endless run:\nfive legs.", "Endless run:\nten legs.", "Boss rush:\nall seven giants.", "Get out of the\nsecond hive.", "Get out of there\non Hard." };
+FN void medals_(void) {
+  static const u16 ic[4] = { 0x0C41, 0x3DA4, 0x1E9F, 0x6FBF }; u8 i, k; char w[12]; plain(); memcpy(want+4, ic, 8); vq(B_ICONS, A_ICONS+640, 0x8800, 8); now_();
+  bold(0, 0, "MEDALS", TXT); numr(17, 0, medals(), TXT); print(17, 0, "/16", TXT); rule(1); rule(10); rule(15); print(0, 16, "Each: 2 more cores", TXT); print(0, 17, "to begin a game with", TXT);
+  for (i = 0; i != 16; i++) { u16 o = ((u16)(i & 8 ? 6 : 2) << 5)+2+((i & 7) << 1); k = med.got >> i & 1 ? 128 : 132; tm_[o] = k; tm_[o+1] = k+1; tm_[o+32] = k+2; tm_[o+33] = k+3; ta_[o] = ta_[o+1] = ta_[o+32] = ta_[o+33] = 1; dirty_[o >> 5] = dirty_[(o >> 5)+1] = 1; }
+  i = 0; lit_();
+  while (1) {
+    clear(11, 4); word_(Y_M0+i, w); bold(0, 11, med.got >> i & 1 ? w : "NOT YET", TXT); print(0, 13, md_t[i], TXT); for (k = 0; k != 2; k++) put(2+k+((i & 7) << 1), i & 8 ? 8 : 4, '_', TXT);
+    do tick_(); while (!KEYS); for (k = 0; k != 2; k++) put(2+k+((i & 7) << 1), i & 8 ? 8 : 4, ' ', TXT); k = KEYS; if (k & (J_UP | J_DOWN)) i ^= 8; else if (k & J_LEFT) i = (i-1) & 15; else if (k & J_RIGHT) i = (i+1) & 15; else break; sfx(S_MOVE);
+  }
+  sfx(S_OK); dark_();
+}
 /* what has been done so far */
 FN void book(void) {
   u8 i, n = 0;
@@ -60,8 +75,8 @@ again:
   plain(); bold(0, 0, "SERVICE BOOK", TXT); rule(1); print(9, 2, "Normal Hard", TXT);
   for (i = 0; i != 7; i++) { put(0, 3+i, '1'+i, TXT); if (i < rec.open) { print(2, 3+i, place[i], TXT); bold(16-(i == 1), 3+i, " ", TXT); } else print(2, 3+i, "? ? ?", TXT); clear(3+i, 0); { char c[2]; c[1] = 0; c[0] = rank_c[rec.rank[0][i]]; bold(16, 3+i, c, TXT); c[0] = rank_c[rec.rank[1][i]]; bold(19, 3+i, c, TXT); } if (rec.logs & (1 << i)) n++; }
   rule(10); print(0, 11, "Endless", TXT); num(10, 11, rec.run[0], TXT); num(16, 11, rec.run[1], TXT); print(0, 12, "Rush", TXT); if (rec.rush[0]) clock_(8, 12, rec.rush[0], TXT); else print(8, 12, "--:--", TXT); if (rec.rush[1]) clock_(14, 12, rec.rush[1], TXT); else print(14, 12, "--:--", TXT);
-  print(0, 13, "Best score", TXT); numr(20, 13, rec.best*10, TXT); print(0, 14, "Logs", TXT); put(8, 14, '0'+n, TXT); print(9, 14, "/7", TXT); if (rec.ends & 2) print(12, 14, "the end", TXT); rule(15); print(0, 17, n ? "A: read the logs" : "The logs are hidden.", TXT); lit_();
-  while (!(KEYS & (OKAY | J_B))) tick_(); if ((KEYS & J_A) && n) { sfx(S_OK); for (i = 0; i != 7; i++) if (rec.logs & (1 << i)) ui_log(i); n = 0; goto again; } sfx(S_BACK); dark_();
+  print(0, 13, "Best score", TXT); numr(20, 13, rec.best*10, TXT); print(0, 14, "Logs", TXT); put(5, 14, '0'+n, TXT); print(6, 14, "/7", TXT); print(10, 14, "Medals", TXT); numr(20, 14, medals(), TXT); rule(15); print(0, 16, n ? "A: read the logs" : "The logs are hidden.", TXT); print(0, 17, "SELECT: the medals", TXT); lit_();
+  while (!(KEYS & (OKAY | J_B | J_SELECT))) tick_(); if (KEYS & J_SELECT) { sfx(S_OK); medals_(); n = 0; goto again; } if ((KEYS & J_A) && n) { sfx(S_OK); for (i = 0; i != 7; i++) if (rec.logs & (1 << i)) ui_log(i); n = 0; goto again; } sfx(S_BACK); dark_();
 }
 /* -> which game; the difficulty goes to diff, the stage of a mission to stage */
 FN u8 mission_(void) {

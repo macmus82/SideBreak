@@ -36,7 +36,7 @@ void shots_step(void) BANKED {
     a = shl[i]; s = (shot *)(((u16)(a & 1 ? 0xC5 : 0xC4) << 8) | (a & 0xF8)); k = s->k; a = SXH(s); b = SYH(s); s->k = k & 15;
     if (k & 0x80) { s->k = 0; if (!((u8)(u16)s & 8)) fx_new(X_SPARK, a, b, 5, 1); }
     else if (k & 0x60) { j = k & 0x40 ? 0 : 1; s->k = 0; soldier_hurt(j, 1, s->vx < 0); }
-    else { near_t = 60; gain(5); points(1); fx_new(X_SPARK, a, b, 4, 0); sfx(S_GRAZE); }      /* it came near for the first time */
+    else { near_t = 60; if (grazes < 255) grazes++; if (combo_t) combo_t = combo_t > 130 ? 160 : combo_t+30; gain(5); points(1); fx_new(X_SPARK, a, b, 4, 0); sfx(S_GRAZE); }      /* it came near for the first time: that keeps the chain alive */
   }
 }
 

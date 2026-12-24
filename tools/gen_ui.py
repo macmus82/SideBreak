@@ -40,6 +40,7 @@ def hud():
 
 
 BADGE = ['...1111111111...', '.11222222222211.', '1222233333322221', '1223311111133221', '1223111111113221', '1231111111111321', '1231111111111321', '1231111111111321', '1231111111111321', '1231111111111321', '1231111111111321', '1223111111113221', '1223311111133221', '1222233333322221', '.11222222222211.', '...1111111111...']
+TAPE = ['................', '................', '..111111111111..', '.13333333333331.', '1322222222222231', '1321111111111231', '1321221111221231', '1312222112222131', '1312112112112131', '1312222112222131', '1321221111221231', '1321111111111231', '1322222222222231', '1322133333312231', '.11111111111111.', '................']      # a recorded log
 def badge(c):
     """a weapon on the ground: its letter in a round case"""
     a = px([r.replace('.', '0') for r in BADGE]); g = glyph(c)
@@ -49,17 +50,18 @@ def badge(c):
     return a
 def build(pk):
     import spr
-    pk.add('BADGES', b''.join(spr.grid(badge(c), 2, 1) for c in 'RBDALSWF')); t = hud(); assert len(t) == 56, len(t); pk.add('HUD', quant.enc(np.array(t).reshape(-1, 64)))
-    pk.add('HUDAT', bytes([0x8F]*64)); f = b''.join(quant.enc(quant_split(face(w))) for w in ('rusk', 'vey')); pk.add('FACES', f); pk.add('RANKS', b''.join(quant.enc(quant_split(big(c))) for c in 'CBAS')); pk.add('ICONS', b''.join(quant.enc(quant_split(icon(i))) for i in range(10)))
+    pk.add('BADGES', b''.join(spr.grid(a, 2, 1) for a in [badge(c) for c in 'RBDALSWF']+[px([r.replace('.', '0') for r in TAPE])])); t = hud(); assert len(t) == 56, len(t); pk.add('HUD', quant.enc(np.array(t).reshape(-1, 64)))
+    pk.add('HUDAT', bytes([0x8F]*64)); f = b''.join(quant.enc(quant_split(face(w))) for w in ('rusk', 'vey')); pk.add('FACES', f); pk.add('RANKS', b''.join(quant.enc(quant_split(big(c))) for c in 'CBAS')); pk.add('ICONS', b''.join(quant.enc(quant_split(icon(i))) for i in range(12)))
 def big(c):
-    """32 x 32: S, A, B or C, cast in metal"""
-    from scipy.ndimage import gaussian_filter, zoom, distance_transform_edt as edt
-    g = np.zeros((9, 7), bool)
+    """32 x 32: S, A, B or C, cast in metal: thick strokes without a gap, light from above on the left"""
+    from scipy.ndimage import gaussian_filter, distance_transform_edt as edt
+    g = np.zeros((8, 8), bool); n = 4
     for i in range(5):
         v = int(F57[c][i*2:i*2+2], 16)
-        for y in range(7): g[y+1, i+1] = v >> y & 1
-    n = 4; a = zoom(np.kron(g, np.ones((8, 8))).astype(float), (4*32/72, 4*32/56), order=1); m = gaussian_filter(a, 4.5) > .46; d = edt(m)/n; h = gaussian_filter(np.minimum(d, 2.4), 1.2); gy, gx = np.gradient(h, 1/n); lit = (gx+gy)*.9; o = np.zeros((128, 128)); y = np.mgrid[0:128, 0:128][0]/128
-    o[edt(~m)/n < 1.3] = 1; o[m] = 2; o[m & (lit > .35)] = 3; o[m & (lit < -.5)] = 1; o[m & (d > 2) & (np.abs(y-.42) < .05)] = 3; return np.array([[np.bincount(o[j*4:j*4+4, i*4:i*4+4].astype(int).ravel(), minlength=4).argmax() for i in range(32)] for j in range(32)], np.uint8)
+        for y in range(7): g[y, i+1] = v >> y & 1
+    a = np.kron(g, np.ones((4*n, 4*n))); a = np.roll(a, (2*n, 2*n), (0, 1)); m = gaussian_filter(a.astype(float), 1.3*n) > .3; o = np.zeros((32*n, 32*n), int)
+    y, x = np.mgrid[0:32*n, 0:32*n]/n; up = m & ~np.roll(m, (int(1.6*n), int(1.6*n)), (0, 1)); o[m] = 2; o[m & (y < 13.5+(np.floor(x) % 2))] = 3; o[m & (y < 13) & ~np.roll(m, (-int(1.5*n), -int(1.5*n)), (0, 1))] = 2; o[up] = 3
+    return np.array([[np.bincount(o[j*n:j*n+n, i*n:i*n+n].ravel(), minlength=4).argmax() for i in range(32)] for j in range(32)], np.uint8)
 def icon(n):
     """16 x 16: what can be chosen after a stage. Colours: ground, teal, amber, cream"""
     S = 8; y, x = np.mgrid[0:16*S, 0:16*S]/S; o = np.zeros((16*S, 16*S), int); R = np.hypot(x-8, y-8)
@@ -75,6 +77,8 @@ def icon(n):
     elif n == 5: [(box(1, a, 2, a+4, 9), box(3, a+.8, 2.8, a+1.8, 8), line(2, a+2, 10, a+2, 13.6, 1.5), line(3, a+2, 10, a+2, 12, .8)) for a in (2.5, 9.5)]; box(1, 6, 4, 10, 6)
     elif n == 6: ring(1, 6.4, 1.); disc(2, 8, 8, 4); disc(0, 8, 8, 2.6); line(3, 8, 8, 12, 4, .8); disc(3, 12, 4, 1.2)
     elif n == 7: box(1, 1, 6, 15, 10); box(2, 1.8, 6.8, 14.2, 9.2); box(3, 7, 4, 11, 12); box(1, 8, 5, 10, 11)
+    elif n == 10: [line(c, a, 0, b, 6, 1.6) for c, a, b in ((1, 4, 7), (1, 12, 9))]; line(3, 5.2, 0, 7.6, 5, .5); disc(1, 8, 10, 5.8); disc(2, 8, 10, 5); disc(1, 8, 10, 3.7); [line(3, 8, 10, 8+3.2*math.sin(t*math.pi*.4), 10-3.2*math.cos(t*math.pi*.4), .75) for t in range(5)]; disc(3, 8, 10, 1.3); disc(3, 5, 7.4, .6)
+    elif n == 11: [line(1, a, 1, b, 6, .5) for a, b in ((4, 7), (12, 9))]; disc(1, 8, 10, 5.6); disc(0, 8, 10, 4.7); disc(1, 8, 10, 1.)
     elif n == 8: disc(1, 8, 6.5, 5.6); box(1, 2.4, 6.5, 13.6, 13); [disc(1, 4.2+i*3.7, 13, 1.9) for i in range(3)]; disc(3, 6, 6.6, 1.5); disc(3, 10.4, 6.6, 1.5); disc(0, 6.4, 6.9, .7); disc(0, 10.8, 6.9, .7); line(2, 12.7, 4.5, 12.7, 11, .5)
     else: disc(3, 8, 6.5, 5.4); box(3, 5, 10, 11, 14); disc(0, 5.8, 6.8, 1.6); disc(0, 10.2, 6.8, 1.6); box(0, 6.4, 11.4, 7.2, 14); box(0, 8.6, 11.4, 9.4, 14); line(0, 8, 8.6, 8, 9.6, .5); disc(2, 5.8, 6.8, .7); disc(2, 10.2, 6.8, .7)
     return np.array([[np.bincount(o[j*S:j*S+S, i*S:i*S+S].ravel(), minlength=4).argmax() for i in range(16)] for j in range(16)], np.uint8)

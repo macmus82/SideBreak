@@ -3,9 +3,10 @@
 #include "snd.h"
 #include "ui.h"
 /* What the aliens do, and what is done to them; what lies about. */
-u8 en_n, apal[3], it_n; item it[NP]; u16 cores, owned, kills; u32 score; u8 marks[N_WPN], logs, diff, hard;
+u8 en_n, apal[3]; u16 kills; u32 score; u8 diff, hard;
 extern u8 leech;
-static alien __at(0xC440) E; static u8 ei, x, y, s, px, py, pd, right, died; static soldier *prey;         /* the alien being moved, where it is (s: on the screen), and its prey */
+static alien __at(0xC440) E; static u8 ei, x, y, s, px, py, pd, right, died;                /* the alien being moved, where it is (s: on the screen), and its prey */
+static u8 ch_[2];                                            /* how high the soldiers' chests are in this step */
 #define e (&E)
 typedef struct { u8 hp, r, h, sp, flags, dmg, pal, pt; } kind_t;
 static const kind_t kd[N_KINDS] = {                          /* health, half width, half height, speed, flags, bite, colours, tens of points */
@@ -23,36 +24,6 @@ static const kind_t kd[N_KINDS] = {                          /* health, half wid
   /* capsule  */ { 5, 8, 6, 18, F_FLY | F_MACH, 0, AP_EMBER, 10 }, /* eyebud */ { 26, 6, 8, 0, F_FLY | F_FIX, 0, AP_VIOLET, 8 } };
 #define TX(c) (((u8 *)&(c)->x)[1])
 #define TY(c) (((u8 *)&(c)->y)[1])
-
-/* ---------------------------------------------------------------- things to pick up */
-u8 item_new(u8 k, u8 ax, u8 ay, u8 a) BANKED {
-  u8 i, c = 255; item *q = it; for (i = 0; i != NP && q->k; i++) q++;
-  if (i == NP) { if (k < I_HEART) return 255; for (q = it, i = 0; i != NP && q->k > I_CORE; i++) q++; if (i == NP) return 255; it_n--; }
-  if (k == I_GUN) { c = cell_get(2); if (c == 255) { k = I_CORES; } else vq(ART(BADGES)+((u16)a << 6), 0x8001+((u16)c << 5), 4); }
-  q->k = k; q->x = ax; q->y = ay; q->t = k == I_LOG || k == I_HEART ? 0 : 255; q->a = a; q->vy = 224; q->cell = c; it_n++; return i;
-}
-FN void item_off(item *q) { if (q->cell != 255) cell_free(q->cell, 2); q->k = 0; it_n--; }
-void items_step(void) BANKED {
-  u8 i, j; item *q = it; soldier *m; if (!it_n) return;
-  for (i = 0; i != NP; i++, q++) {
-    if (!q->k) continue; if (SCRX(q->x) > 186 && SCRX(q->x) < 246) { item_off(q); continue; }
-    if (q->t > 1 && !(tick & 1)) { if (!--q->t || q->t == 1) { item_off(q); continue; } }
-    { i8 v = (i8)q->vy; if (v < 48) v += 3; q->vy = (u8)v; if (v > 0) { u8 y1 = q->y+(v >> 4)+((v & 15) > (tick & 15)); if (cell(q->x, y1) & (C_WALL | C_LEDGE) && (u8)(y1-q->y) >= (y1 & 7)) { y1 &= 0xF8; q->vy = 0; } q->y = y1; } else q->y += v >> 4; }
-    if (q->y > 150 && q->y < 200 && !up_) { item_off(q); continue; }
-    for (j = 0, m = pl; j != 2; j++, m++) {
-      if (m->act >= A_TAG || !NEAR(q->x, PXH(m), 11) || !NEAR((u8)(q->y-7), (u8)(PYH(m)-11), 17)) continue;
-      switch (q->k) {
-        case I_MED: if (m->hp < m->hpmax) m->hp++; else points(50); sfx(S_PICK); say(Y_PATCHED, 60); break;
-        case I_CORE: cores++; points(10); sfx(S_CORE); break;
-        case I_CORES: cores += 5; points(30); sfx(S_CORE2); say(Y_CORES, 80); break;
-        case I_HEART: if (m->hpmax < 8) m->hpmax++; m->hp = m->hpmax; sfx(S_CORE2); say(Y_STRONGER, 100); break;
-        case I_LOG: logs |= 1 << q->a; s_logs = 1; points(100); sfx(S_EVID); say(Y_LOG, 120); break;
-        case I_GUN: if (m->wpn == q->a) { if (m->mk < 2) m->mk++; else { charge = CH_FULL; } } else { m->wpn = q->a; m->mk = marks[q->a]; } m->jam = m->heat = m->cool = 0; owned |= (u16)1 << q->a; points(20); sfx(S_WEAPON); say(Y_G0+q->a, 100); break;
-      }
-      hud_new = 1; item_off(q); break;
-    }
-  }
-}
 
 /* ---------------------------------------------------------------- coming and going */
 u8 alien_new(u8 kind, u8 ax, u8 ay, u8 arg) BANKED {
@@ -82,13 +53,16 @@ FN void die(u8 i, u8 ang) {
   r = rnd(); n = boon[BN_FIND]; if (big) { n += 4; } if (r < 9+n*8) item_new(I_MED, bx, by, 0); else if (r < 52+n*26) item_new(I_CORE, bx, by, 0);
 }
 void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED {
-  alien *a = en+i; u16 d; if (!a->kind || (a->flags & F_GHOST)) return;
+  alien *a = en+i; u16 d; u8 n, bx, by; if (!a->kind || (a->flags & F_GHOST)) return;
   if (a->kind == K_PART) { boss_hit(i, dmg, how); return; }
   if ((a->flags & F_PLATE) && !(how & H_ALL) && ang && ang != 32 && (ang < 32) == !a->dir && a->cold < 91) { if (!(tick & 3)) { sfx(S_CLINK); fx_new(X_SPARK, ex[i]+(a->dir ? -a->r : a->r), ey[i]+(vrnd() & 7)-4, 5, 0); } return; }
   d = dmg; if (a->cold > 90) { d += dmg >> 1; if ((how & (H_BLAST | H_HAND)) && !(a->flags & F_HEAVY) && i != capt) d = 999; }
-  if (how & H_FIRE) a->burn = 90; if ((how & H_ZAP) && !(a->flags & F_HEAVY)) a->stun = 8; if (how & H_COLD) { if (a->cold < 200) a->cold += a->flags & F_HEAVY ? 7 : 16; if (a->cold > 90 && a->cold < 130) { a->cold = i == capt ? 130 : 220; sfx(S_FREEZE); } }
+  if (how & H_FIRE) a->burn = 90; if ((how & H_ZAP) && !(a->flags & F_HEAVY) && a->stun < STAGGER) a->stun = STAGGER; if (how & H_COLD) { if (a->cold < 200) a->cold += a->flags & F_HEAVY ? 7 : 16; if (a->cold > 90 && a->cold < 130) { a->cold = i == capt ? 130 : 220; sfx(S_FREEZE); } }
   if ((how & H_PUSH) && !(a->flags & (F_HEAVY | F_FIX)) && i != capt) { u16 nx = a->x+(SX(ang) << 3); if (!(cell(nx >> 8, TY(a)-6) & C_WALL)) a->x = nx; }
-  a->hp -= d; a->flash = 3; if (a->hp <= 0) die(i, ang); else if (!(tick & 3)) sfx(S_HIT);
+  if (a->stun > STAGGER) { if (how & H_HAND) { n = a->flags & F_HEAVY || i == capt; a->hp = 0; bx = ex[i]; by = ey[i]; die(i, ang); ripped(bx, by, n); item_new(I_CORE, bx, by-4, 0); return; } d = (d+1) >> 1; }
+  a->hp -= d; a->flash = 3; if (a->hp <= 0) { die(i, ang); return; } if (!(tick & 3)) sfx(S_HIT);
+  /* nearly done for: it staggers, and whoever is quick finishes it by hand */
+  if (a->hp < 90 && a->stun < STAGGER+1 && a->kind != K_EEL && !(a->flags & F_HID) && (n = kd[a->kind-1].hp) > 17) { n = (n >> 2)+(n >> 4); if (a->hp < n) { a->hp = n; a->stun = STAGGER+90; stag_t = 90; fx_new(X_SPARK, ex[i], ey[i]-eh[i], 8, 0); sfx(S_READY); } }
 }
 
 /* ---------------------------------------------------------------- legs and wings */
@@ -195,33 +169,51 @@ FN void think(void) {
   if (look == 255) { a = e->an >> 5; look = g[7] == 8 ? a : g[7] == 6 ? (a+a+a) >> 2 : a >> 1; }      /* eight, six or four steps */
   else { a = g[7]; look = look == W_WIND ? a : look == W_HIT ? a+1 : look == W_HIT2 ? a+2 : a+3; if (k == K_WASP || k == K_DRONE || k == K_CAPSULE || k == K_EYEBUD) if (look > 7) look = 7; }
 }
-FN void bite(void) { u8 i; soldier *m = pl; for (i = 0; i != 2; i++, m++) if (m->act < A_TAG && !m->inv && m->act != A_CUT && NEAR(PXH(m), x, e->r+3) && NEAR(chest(m), (u8)(y-e->h), e->h+7)) soldier_hurt(i, kd[e->kind-1].dmg > 1 && hard ? 2 : 1, SCRX(x+40) > SCRX(PXH(m)+40)); }
+FN void bite(void) { u8 i; soldier *m = pl; for (i = 0; i != 2; i++, m++) if (m->act < A_TAG && !m->inv && m->act != A_CUT && NEAR(PXH(m), x, e->r+3) && NEAR(ch_[i], (u8)(y-e->h), e->h+7)) soldier_hurt(i, kd[e->kind-1].dmg > 1 && hard ? 2 : 1, SCRX(x+40) > SCRX(PXH(m)+40)); }
 
+/* bursts that waited for their turn */
+FN void burst(void) {
+  u8 i, a, bx, by; soldier *m = pl; bqn--; bqt = 4; bx = bqx[bqn]; by = bqy[bqn];
+  if (bqk[bqn]) { a = rnd(); for (i = 0; i != 6+hard+hard; i++) shoot(SH_BLUE, bx, by, a+i*(hard ? 8 : 11), 20); fx_new(X_RING, bx, by, 12, 0); sfx(S_BALL); return; }
+  blast(bx, by, 24, 40); for (i = 0; i != 2; i++, m++) if (NEAR(PXH(m), bx, 24) && NEAR(ch_[i], by, 24) && m->act < A_TAG) soldier_hurt(i, 1, SCRX(bx+40) > SCRX(PXH(m)+40));
+}
+/* one alien: ei, its copy is E. 0: it is gone. Small pieces and nothing on the stack: with twelve of them this is half of all the work there is */
+static alien *q_; static u8 px_[2], held;                    /* held: it keeps the picture it has */
+FN u8 state(void) {
+  if (e->flash) e->flash--; held = 0;
+  if (e->burn) { e->burn--; if (!(e->burn & 7)) { q_->burn = e->burn; alien_hit(ei, 2, 0, H_ALL); if (died) return 0; e->hp = q_->hp; e->flash = q_->flash; e->stun = q_->stun; if (!(e->burn & 15)) fx_new(X_SMOKE, x, y-e->h, 8, 0); } }
+  if (e->cold) { if (tick & 1) e->cold--; if (e->cold > 90) { if (e->cold < 94) e->cold = 0; held = 1; if (!(e->flags & F_FLY)) { e->vx = 0; move_(); } return 1; } }
+  if (e->stun) { if (--e->stun == STAGGER) { e->stun = 0; e->hp += (kd[e->kind-1].hp >> 2)+4; } held = 1; if (e->stun > STAGGER && !(e->flags & (F_FLY | F_FIX))) { e->vx = 0; move_(); } return 1; }
+  if (e->cold && !(tick & 1)) { held = 1; return 1; }
+  think(); if (died) return 0;
+  if (s > 148 && (u8)(gst-G_HOLD) < 2 && !(e->flags & F_FIX) && e->kind != K_CAPSULE) { if (s < 206) { if (e->vx > -12) e->vx = -12; } else if (s > 226 && e->vx < 12) e->vx = 12; }
+  move_(); if (((tick ^ ei) & 1) && !(e->flags & F_HID) && kd[e->kind-1].dmg) bite(); return 1;
+}
+FN void picture(void) {
+  u8 k = e->kind-1; const far_t *h; if (vq_left < (u8)((e->sz << 1)+23)) return;      /* what is left must do for a soldier */ h = hive_art+k;
+  vq(h->bank, (u16)h->p+((u16)look*kg[(u16)(u8)(k+1)*8+6] << 5), 0x8001+((u16)e->cell << 5), e->sz << 1); e->shown = look;
+}
+FN void one(void) {
+  u8 a, u;
+  x = TX(e); y = TY(e); s = SCRX(x); died = 0;
+  if ((u8)(s-207) < 19 || (up_ ? (u8)(SCRY(y)-171) < 39 : (u8)(y-157) < 33)) { alien_gone(ei); return; }
+  a = lead; if (co && pl[a ^ 1].act < A_DOWN && dist8(x, y, px_[a ^ 1], ch_[a ^ 1]+14) < dist8(x, y, px_[a], ch_[a]+14)) a ^= 1;
+  px = px_[a]; py = ch_[a]; a = SCRX(px)+48; u = s+48; if (a >= u) { right = 1; pd = a-u; } else { right = 0; pd = u-a; }
+  if (!state()) return;
+  x = TX(e); y = TY(e); s = SCRX(x); u = e->kind; ex[ei] = x; ey[ei] = u == K_EYEBUD ? y-8 : y-e->h; a = e->flags;
+  er[ei] = (u8)(s-167) < 83 || (a & F_GHOST) || ((a & F_HID) && u != K_STALKER) ? 0 : e->r;
+  if (held) look = e->shown;
+  if ((u8)(s-176) > 56) {                                    /* its picture */
+    if (look != e->shown && look != 255) picture();
+    if (e->shown == 255 || ((a & F_HID) && (u != K_STALKER || (tick & 7)))) a = 0;
+    else { a = e->flash || (e->stun > STAGGER && (tick & 4) && e->cold < 21) || (ei == capt && (tick & 16)) ? 3 : e->cold > 20 ? 4 : e->pal; a |= e->dir ? 0x28 : 8; }
+  } else a = 0;
+  e->at = a; copy32(e, q_);
+}
 /* everything that happens between here and the end of the step to the alien ei goes past the copy: so nobody is one outside */
 void aliens_step(void) BANKED {
-  u8 i, f, a; alien *q = en;
-  if (bqt) bqt--; else if (bqn) { bqn--; bqt = 4; if (bqk[bqn]) { a = rnd(); for (i = 0; i != 6+hard+hard; i++) shoot(SH_BLUE, bqx[bqn], bqy[bqn], a+i*(hard ? 8 : 11), 20); fx_new(X_RING, bqx[bqn], bqy[bqn], 12, 0); sfx(S_BALL); } else { u8 bx = bqx[bqn], by = bqy[bqn]; blast(bx, by, 24, 40); for (i = 0; i != 2; i++) if (NEAR(PXH(pl+i), bx, 24) && NEAR(chest(pl+i), by, 24) && pl[i].act < A_TAG) soldier_hurt(i, 1, SCRX(bx+40) > SCRX(PXH(pl+i)+40)); } }
-  for (i = 0; i != NE; i++, q++) {
-    if (!q->kind || q->kind == K_PART) continue;
-    copy32(q, e); ei = i; died = 0; x = TX(e); y = TY(e); s = SCRX(x);
-    if ((s > 206 && s < 226) || (!up_ && y > 156 && y < 190) || (up_ && SCRY(y) > 170 && SCRY(y) < 210)) { alien_gone(i); continue; }
-    prey = pl+lead; if (co) { soldier *o = pl+(lead ^ 1); if (o->act < A_DOWN && dist8(x, y, PXH(o), PYH(o)) < dist8(x, y, PXH(prey), PYH(prey))) prey = o; }
-    px = PXH(prey); py = chest(prey); { u8 u = SCRX(px)+48, v = s+48; right = u >= v; pd = right ? u-v : v-u; }
-    if (e->flash) e->flash--; f = 0;
-    if (e->burn) { e->burn--; if (!(e->burn & 7)) { q->burn = e->burn; alien_hit(i, 2, 0, H_ALL); if (died) continue; e->hp = q->hp; e->flash = q->flash; if (!(e->burn & 15)) fx_new(X_SMOKE, x, y-e->h, 8, 0); } }
-    if (e->cold && (tick & 1)) e->cold--;
-    if (e->cold > 90) { if (e->cold < 94) e->cold = 0; f = 1; if (!(e->flags & F_FLY)) { e->vx = 0; move_(); } }
-    else if (e->stun) { e->stun--; f = 1; }
-    else if (!e->cold || (tick & 1)) { think(); if (died) continue; if ((u8)(gst-G_HOLD) < 2 && s > 148 && !(e->flags & F_FIX) && e->kind != K_CAPSULE) { if (s < 206) { if (e->vx > -12) e->vx = -12; } else if (s > 226 && e->vx < 12) e->vx = 12; } move_(); if (kd[e->kind-1].dmg && !(e->flags & F_HID) && ((tick ^ i) & 1)) bite(); }
-    else f = 1;
-    x = TX(e); y = TY(e); s = SCRX(x); ex[i] = x; ey[i] = e->kind == K_EYEBUD ? y-8 : y-e->h; eh[i] = e->h; er[i] = (e->flags & F_GHOST) || ((e->flags & F_HID) && e->kind != K_STALKER) || (s > 166 && s < 250) ? 0 : e->r;
-    if (f) look = e->shown;
-    /* its picture */
-    if (s < 176 || s > 232) {
-      if (look != 255 && look != e->shown && vq_left > (u8)((e->sz << 1)+3)) { const u8 *g = kg+(u16)e->kind*8; vq(hive_art[e->kind-1].bank, (u16)hive_art[e->kind-1].p+((u16)look*g[6] << 5), 0x8001+((u16)e->cell << 5), e->sz << 1); e->shown = look; }
-      if (e->shown == 255 || ((e->flags & F_HID) && (e->kind != K_STALKER || (tick & 7)))) a = 0; else { a = e->flash ? 3 : e->cold > 20 ? 4 : e->pal; if (i == capt && (tick & 16)) a = 3; a |= e->dir ? 0x28 : 8; }
-    } else a = 0;
-    e->at = a; copy32(e, q);
-  }
+  px_[0] = PXH(pl); px_[1] = PXH(pl+1); ch_[0] = chest(pl); ch_[1] = chest(pl+1);
+  if (bqt) bqt--; else if (bqn) burst();
+  for (ei = 0, q_ = en; ei != NE; ei++, q_++) if (q_->kind && q_->kind != K_PART) { copy32(q_, e); one(); }
   ei = 255;
 }

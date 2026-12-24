@@ -33,12 +33,14 @@ Who is in front at the end decides how it ends. Find all seven hidden logs and i
 | D-pad | Run, and aim in eight directions |
 | Hold B | Fire |
 | B right next to an alien | The blade. It turns shots into gold too |
+| B near an alien that reels (a **B** floats over it) | **Rip**: leap at it and tear it apart, then on to the next one |
+| B with a shot right in front of you | **Parry**: the shot flies back |
 | A | Jump; hold it to jump higher |
 | A in the air, as Rusk | Ram through whatever is in the way. With DOWN: slam into the ground |
 | A in the air, as Vey | Phase in any direction, through anything |
 | DOWN | Lie down. Most shots go over you |
 | DOWN + A | Slide under them; on a thin platform: drop through |
-| Tap SELECT | The other soldier jumps in and hits everything near. The one who rests heals slowly |
+| Tap SELECT | The other soldier jumps in and hits everything near; the first one covers for a moment, then rests and heals slowly |
 | Tap SELECT when `S!` blinks | **Skyfire**: a beam from orbit goes from alien to alien, and every shot in the air turns to gold |
 | Hold SELECT | Stand still and aim |
 | B when the gun is too hot | Press it as the marker crosses the blue mark: the gun is ready at once and hits harder. Miss and it takes longer |
@@ -46,13 +48,34 @@ Who is in front at the end decides how it ends. Find all seven hidden logs and i
 
 ## What it adds to the old run-and-guns
 
+![A leap, a rip, a parry, Overdrive, a contract, the armoury, three doors, medals](docs/img/moves.png)
+
 - **Two soldiers in one life.** Rusk is slow, tough and rams; Vey is quick and slips through things. Swap at any moment, and the swap itself is an attack.
   When one falls the other one takes over; only when both are down is it over.
 - **Health instead of one-hit deaths**, checkpoints, and as many tries as you need.
+- **Stagger and rip.** Wear an alien down and it reels. Tap B and your soldier leaps at it, tears it apart and is thrown back into the air, with a cool gun
+  and time for the next leap. Every fourth rip heals, and so does every big one. Giants reel too: ripping one open costs it a fourteenth of its health.
+- **Parry.** Swing the blade as a shot arrives and it goes back to whoever fired it.
+- **Chains and Overdrive.** Kill after kill without a pause: a bar next to the number shows how long you have for the next one, and shots that miss you by a
+  hair give you more time. Every tenth kill is worth a hive core. At 15 the guns stop overheating for as long as the chain holds.
+- **Two guns at once.** The gun of the soldier who rests changes the gun of the one who fights. Eight guns, 64 pairs:
+
+  | The partner carries | Your shots |
+  |---|---|
+  | Rifle | come faster |
+  | Breach gun | get two more pellets every third time |
+  | Dragon | set aliens on fire |
+  | Arc rod | send a spark on to the next alien |
+  | Longbolt | go through one more alien |
+  | Ripsaw | come back from walls |
+  | Swarm | bring a rocket with every eighth |
+  | Frost gun | chill until aliens freeze |
+
+- **Guns with a temper.** All of them run hot, and the jam is a chance: hit the mark and the gun is ready at once.
 - **Being shot at pays.** A shot that passes close charges the Skyfire. Killing things near shots turns those shots into gold.
-- **Guns with a temper.** Eight weapons that you keep: rifle, breach gun, dragon, arc rod, longbolt, ripsaw, swarm, frost gun. All of them run hot, and
-  the jam is a chance if you hit the mark.
-- **Chains.** Kill after kill without a pause: every tenth one is worth a hive core, and cores make your weapons better.
+- **Contracts.** Each stage has a job on the side: rip six, a chain of twenty, five parries, no more than two hits... It pays eight cores, and cores make
+  your guns better.
+- **16 medals** that stay on the cartridge. Each one gives you two more cores at the start of every new game.
 - **Upgrades.** After each stage you choose one of three out of ten, so no two runs are the same.
 - **Captains and ambushes.** The way shuts until what comes at you is dead, and its leader brings a small storm of shots of its own.
 - **Ranks from C to S** for every stage on both difficulties.
@@ -68,7 +91,8 @@ Every stage ends with one. Each fills the air in its own way, and hurting one en
 - Seven stages: a jungle at dusk, the base, a flue to climb with acid rising below you, a train at night, a frozen store, the second hive and its heart.
   Then the way out.
 - 20 kinds of aliens and machines, six captains, seven giants, 18 pieces of music.
-- **Normal and Hard**, **Endless Run** (random stages, a giant after every third), **Boss Rush** (seven giants on the clock), and **Mission** (any stage once more).
+- **Normal and Hard**, **Endless Run** (random stages, a giant after every third, and after each one a choice of three doors: a rest, better guns, cores, an upgrade, a dare that
+  doubles all points, or a giant's lair), **Boss Rush** (seven giants on the clock), and **Mission** (any stage once more).
 - The game saves at every checkpoint, at every giant's door and after every stage, and survives being switched off in the middle of a save.
 
 ## Two players
@@ -81,23 +105,27 @@ alone.
 
 ## How it was tested
 
-Everything here was measured on `dist/SideBreak.gbc` or on a build of the same code, with the scripts in `test/`:
+`test/all.sh` runs everything below one after the other. It was run again and again, each time on a fixed game, until a whole round found nothing:
 
-- **Whole games.** A bot played six games from the title to an ending, with normal damage. Normal took it 15 to 22 minutes and 3 to 13 deaths, Hard 15
-  and 27 minutes with 2 and 21 deaths.
-- **Giants, first try, six fights each.** On Normal the bot won 4 to 6 of 6 against every giant. On Hard 1 to 6 of 6; the Pale Brute is the worst.
-- **Speed.** Over a whole game 1 to 2 pictures in 100 are skipped, almost half of them in the last stage and on the way out (up to 6 in 100). With nine aliens on
-  the screen it can be every other one for about a second. The game keeps its speed when that happens.
-- **Two consoles.** Fifteen linked games, crystals up to 100 ppm apart: both sides stayed the same at every step that was compared.
-- **Saves.** The power was cut at each of the 44 bytes of a save: the old or the new game was always there.
-- **The Chromatic's core.** The opening of every stage and giant and eight places further on: nothing was drawn at a moment when the console would drop it.
+- **Every picture.** 172,000 pictures from every stage and giant were compared with what they should be, on Normal and Hard: every point of the ground
+  with the map, and every tile and place of every soldier, alien, blast and badge with the art on the cartridge. More than a fifth of them with the ground shaking
+  all the time. None was wrong. The version before this one failed the same tests in almost every stage.
+- **Every move.** Rip, parry, Overdrive, cover fire, all eight weapon links and the end of every giant: 30 of 30 do what they should.
+- **Whole games.** A bot played six games from the title to an ending, with normal damage. Normal took it 14 to 18 minutes and 0 to 3 deaths, Hard 19
+  and 20 minutes with 5 and 7 deaths.
+- **First try, three each.** On Normal the bot won 21 of 21 fights against giants and 18 of 21 stages; on Hard 19 of 21 fights and 5 of 21 stages. The last
+  four stages on Hard were never won at the first try.
+- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 4 in 1000 over all, at most 14 in 1000 in the last stage.
+- **Two consoles.** Twelve linked games, crystals up to 100 ppm apart: both sides stayed the same at every step that was compared.
+- **Saves.** The power was cut at each byte of a save: the old or the new game was always there.
+- **The Chromatic's core.** The opening of every stage and giant: nothing was drawn at a moment when the console would drop it.
 
 What a bot can't say is whether it is fun. If something feels unfair, please open an issue.
 
 ## Building
 
     ./build.sh            quick build -> build/sidebreak.gbc
-    ./build.sh release    thorough optimiser -> dist/SideBreak.gbc (about six minutes)
+    ./build.sh release    thorough optimiser -> dist/SideBreak.gbc (one to two minutes)
 
 It needs GBDK-2020 4.5 (`GBDK_HOME`; by default the copy installed by the ModRetro Chromatic plugin) and Python 3 with numpy, scipy, numba and
 pillow (`PYTHON`, by default `build/venv/bin/python`). The first build draws all pictures and plays all music, which takes some minutes more; after
@@ -113,6 +141,10 @@ The tests need the SameBoy core as a library: `test/sameboy_core/build.sh <SameB
 
 | Script | What it does |
 |---|---|
+| `test/all.sh` | everything below except the last one, one after the other |
+| `test/moves.py` | every move and every giant's end, one at a time: does it do what it should? |
+| `test/ground.py` | compares every point of the ground on the screen with the map, picture by picture; `SHAKE=1` lets the ground shake all the time |
+| `test/figures.py` | compares every soldier, alien, blast and badge with its art on the cartridge, picture by picture |
 | `test/camp.sh` | six whole games at once |
 | `test/war.py` | stages and giants, many at a time |
 | `test/flow.py` | hurries through every mode and looks at every screen |

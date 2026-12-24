@@ -4,7 +4,7 @@
 /* SIDEBREAK. This file never leaves the first bank: interrupts, copies, small helpers. */
 u8 __at(0xC000) oam[160]; u8 __at(0xC100) vqb[256]; u8 __at(0xC200) bgp[64]; u8 __at(0xC240) obp[64]; u8 __at(0xC280) hudb[64]; u8 __at(0xC2C0) cqb[16]; u8 __at(0xC2D0) lyt[48];
 u8 __at(0xC400) ex[16]; u8 __at(0xC410) ey[16]; u8 __at(0xC420) er[16]; u8 __at(0xC430) eh[16]; u8 __at(0xD000) cm[1024]; u8 __at(0xD400) ca[512]; effect __at(0xC300) fx[NF];
-volatile u8 ready, frames; u8 tick, vq_t, vq_e, vq_h, vq_left, cq_t, cq_e, cq_h, pal_new, pal_g, hud_new, hud_go, wy, due, ly_new, ly_n; u8 on;
+volatile u8 ready, frames, pal_g; u8 tick, vq_t, vq_e, vq_h, vq_left, cq_t, cq_e, cq_h, pal_new, hud_new, hud_go, wy, due, ly_new, ly_n; u8 on;
 u8 *fd_p; u8 fd_t, fd_a, fd_m; u16 rs, vrs; u8 pad[2], pad0[2], hit[2], let[2]; u8 co, me, sides;
 static u8 save_b;
 const u8 rl_at[N_WPN] = { 2, 1, 2, 3, 3, 2, 1, 2 };                       /* where on the bar each weapon has its mark: piece 1 to 3 */
@@ -174,6 +174,11 @@ FN void vbl_isr(void) __naked NONBANKED {
     add a, b
     ld e, a
     .endm
+    dec hl                 ; the row below the picture is the last one upside down: it shows when the ground shakes
+    ld a, (hl)
+    xor a, #0x40
+    inc d
+    ld (de), a
     xor a
     ldh (_VBK_REG + 0), a
     ei
@@ -232,7 +237,6 @@ void lcd_isr(void) __naked NONBANKED {
     reti
   __endasm;
 }
-#define LC_GAME 0xE7                                      /* window map at 9C00, tiles at 8800, tall sprites */
 #define LC_BAR 0xF5                                       /* tiles at 8000, no sprites */
 void ly_first(void) NONBANKED { ly_n = ly_new == 0xD0 ? 0xE8 : 0xD0; }
 u8 ly_x;                                                  /* 8: the lines take the second map (the giants' floors, the tide) */
@@ -246,16 +250,18 @@ void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
   *p++ = bank; *p++ = l | (dst & 1); *p++ = src >> 8; *p++ = (u8)src; *p++ = (dst >> 8) & 0x1F; *p++ = (u8)dst & 0xF0; *p++ = 1; *p = n-1;
   vq_t += 8; n += 3; vq_left = vq_left > n ? vq_left-n : 0;
 }
+/* the colours of the ground have changed. Copying them takes as long as 19 tiles, which the others have to know */
+void bg_new(void) NONBANKED { pal_new |= P_BG; vq_left = vq_left > 19 ? vq_left-19 : 0; }
 void cq(u8 col) NONBANKED { cqb[cq_t & 15] = col; cq_t = (cq_t+1) & 0xCF; vq_left = vq_left > 8 ? vq_left-8 : 0; }
 /* waits until the blank has taken over the last picture. Before anything it may still read is changed: sprites, colours, status bar */
 void settle(void) NONBANKED { while (ready) { __asm__("halt\nnop"); } }
 /* hands a finished picture to the blank, and doesn't wait */
 void post(void) NONBANKED {
-  u8 *p = oam+(on << 2);
-  while (on < 40) { *p = 0; p += 4; on++; }           /* put the unused ones away */
+  static u8 was = 40; u8 *p = oam+(on << 2), n = was; was = on;
+  while (on < n) { *p = 0; p += 4; on++; }            /* put away what the last picture used and this one doesn't */
   on = 0;
-  if (hud_go) { hud_go = 0; vq(1, (u16)hudb, 0x9C00, 2); vq(1, (u16)hudb+32, 0x9C20, 2); }
-  vq_e = vq_t; cq_e = cq_t; pal_g = pal_new; pal_new = 0; vq_left = 88; ready = 1;
+  if (hud_go && vq_left > 11) { hud_go = 0; vq(1, (u16)hudb, 0x9C00, 2); vq(1, (u16)hudb+32, 0x9C20, 2); }
+  vq_e = vq_t; cq_e = cq_t; pal_g = pal_new; pal_new = 0; vq_left = VQ_ROOM; ready = 1;
 }
 /* a picture for everything that isn't the game itself: menus, fades, loading. on = 40: the figures stay as they are */
 void frame(void) NONBANKED { settle(); post(); settle(); due = frames+1; pads(); tick++; }
@@ -484,7 +490,7 @@ void main(void) NONBANKED {
   for (i = 0; i < 64; i++) { BCPS_REG = i; BCPD_REG = 0; OCPS_REG = i; OCPD_REG = 0; }
   WX_REG = 7; wy = 144; cq_t = cq_e = cq_h = 0xC0; ly_new = 0xE8; ly_first(); ly_add(0, 0, 0); ly_last(); *(u8 *)0xFFEB = ly_new; *(u8 *)0xFFEA = ly_new+4;
   SCX_REG = SCY_REG = 0; STAT_REG = 0x40; LYC_REG = 255;
-  vq_left = 88; TMA_REG = 128; TIMA_REG = 128; TAC_REG = 7;      /* 256 a second in double speed */
+  vq_left = VQ_ROOM; TMA_REG = 128; TIMA_REG = 128; TAC_REG = 7;      /* 256 a second in double speed */
   snd_init(); add_VBL(vbl_isr); set_interrupts(VBL_IFLAG | LCD_IFLAG | TIM_IFLAG); LCDC_REG = LC_GAME; enable_interrupts();
   SWITCH_ROM(1);
   play();

@@ -2,12 +2,13 @@
 import ctypes as C, os, re, sys
 import numpy as np
 from PIL import Image
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); ROM = os.path.join(ROOT, 'build', 'sidebreak.gbc')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); BUILD = os.environ.get('SB_BUILD') or os.path.join(ROOT, 'build')          # a round of tests keeps its own copy of the game
+ROM = os.path.join(BUILD, 'sidebreak.gbc')
 CORE = os.environ.get('CORE', 'sameboy')
 if CORE == 'chroma': LIB, BOOT = os.environ.get('CHROMA_LIB') or os.path.join(ROOT, 'build/chromatic/libchroma.dylib'), ''; os.environ.setdefault('CHROMA_DIR', os.path.join(ROOT, 'build/chromatic/v'))
 else: LIB, BOOT = os.path.join(ROOT, 'build/sameboy/libsb.dylib'), os.path.join(ROOT, 'build/ext/SameBoy/BootROMs/prebuilt/cgb_boot.bin')
 L = C.CDLL(LIB); vp = C.c_void_p; u8p = C.POINTER(C.c_uint8)
-for n, r, a in (('m_new', vp, (C.c_char_p, C.c_char_p, C.c_int)), ('m_run', None, (vp, C.c_int)), ('m_run2', None, (vp, vp, C.c_int, C.c_int)), ('m_link', None, (vp, vp)), ('m_cut', None, (vp, vp)), ('m_key', None, (vp, C.c_int, C.c_int)), ('m_ram', u8p, (vp,)), ('m_dir', u8p, (vp, C.c_int, C.POINTER(C.c_int))), ('m_px', u8p, (vp,)), ('m_rd', C.c_int, (vp, C.c_int)), ('m_lines', None, (vp,)), ('m_dirty', None, (vp, C.c_uint)), ('m_aud', None, (vp, C.c_void_p, C.c_int)), ('m_an', C.c_int, (vp,))):
+for n, r, a in (('m_new', vp, (C.c_char_p, C.c_char_p, C.c_int)), ('m_run', None, (vp, C.c_int)), ('m_run2', None, (vp, vp, C.c_int, C.c_int)), ('m_link', None, (vp, vp)), ('m_cut', None, (vp, vp)), ('m_key', None, (vp, C.c_int, C.c_int)), ('m_ram', u8p, (vp,)), ('m_dir', u8p, (vp, C.c_int, C.POINTER(C.c_int))), ('m_px', u8p, (vp,)), ('m_rd', C.c_int, (vp, C.c_int)), ('m_lines', None, (vp,)), ('m_dirty', None, (vp, C.c_uint)), ('m_aud', None, (vp, C.c_void_p, C.c_int)), ('m_an', C.c_int, (vp,)), ('m_objs', None, (vp, C.c_int))):
     try: f = getattr(L, n); f.restype = r; f.argtypes = a
     except AttributeError: pass
 HOOK = C.CFUNCTYPE(None)
@@ -18,13 +19,13 @@ K = dict(r=0, l=1, u=2, d=3, a=4, b=5, e=6, s=7)          # e: select, s: start
 
 def symbols(p=None):
     s = {}
-    for l in open(p or os.path.join(ROOT, 'build', 'code.noi')):
+    for l in open(p or os.path.join(BUILD, 'code.noi')):
         m = re.match(r'DEF (\S+) 0x([0-9A-Fa-f]+)', l)
         if m: s[m.group(1)] = int(m.group(2), 16)
     return s
 def fields(name):
     """offsets of a struct in src/sb.h"""
-    t = open(os.path.join(ROOT, 'src', 'sb.h')).read(); b = re.search(r'typedef struct \{((?:(?!typedef)[^}])*)\} '+name+';', t).group(1); b = re.sub(r'/\*.*?\*/', '', b, flags=re.S); o = 0; F = {}
+    h = os.path.join(BUILD, 'sb.h'); t = open(h if os.path.exists(h) else os.path.join(ROOT, 'src', 'sb.h')).read(); b = re.search(r'typedef struct \{((?:(?!typedef)[^}])*)\} '+name+';', t).group(1); b = re.sub(r'/\*.*?\*/', '', b, flags=re.S); o = 0; F = {}
     for d in b.split(';'):
         d = d.strip()
         if not d: continue

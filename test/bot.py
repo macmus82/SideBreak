@@ -128,7 +128,7 @@ def route(cm, cx, cy, px, py, rv, tide, up, vey):
 
 
 class Bot:
-    def __init__(s, g, skill=0): s.g = g; s.skill = skill; s.a = 0; s.t = 0; s.plan = 0; s.keys = set(); s.hist = []; s.last = 0; s.stuck = 0; s.px = 0; s.tap = 0; s.side = 1; s.way = None; s.wt = 0; s.lastcam = 0; s.still = 0; s.routes = 0
+    def __init__(s, g, skill=0): s.g = g; s.skill = skill; s.a = 0; s.t = 0; s.plan = 0; s.keys = set(); s.hist = []; s.last = 0; s.stuck = 0; s.px = 0; s.tap = 0; s.side = 1; s.way = None; s.wt = 0; s.lastcam = 0; s.still = 0; s.routes = 0; s.wait = 0; s.hadb = False
     def ram(s, a, n): return np.ctypeslib.as_array(s.g.ram, (0x2000,))[a-0xC000:a-0xC000+n].copy()
     def see(s):
         g = s.g; cx, cy = g.get('camx'), g.get('camy'); rel = lambda v, c: ((v-c) & 255)-(256 if ((v-c) & 255) > 215 else 0); cur = g.get('cur'); me = {f: g.get('pl', cur, f) for f in 'x y vy act gnd wpn heat jam rl air hp inv dir sel'.split()}
@@ -157,8 +157,13 @@ class Bot:
             if best is None or c[0] < best[0]: best = c
         return best and best[1]
     def think(s):
+        """what the hands do; and when somebody staggers within reach, a tap on B finishes it"""
+        k = s.plan_(); s.wait = s.wait+1 if s.g.get('rip_at') != 255 and s.me['act'] < 2 else 0
+        if s.wait > 5+s.skill: k = k-{'b'} if s.hadb else k | {'b'}
+        s.hadb = 'b' in k; return k
+    def plan_(s):
         s.see(); g = s.g; me = s.me; s.t += 1; act = me['act']
-        if s.gst in (4, 5, 6) or act > 7: return set()
+        if s.gst in (4, 5, 6) or act > 8: return set()
         if s.skill: s.hist.append((s.S, s.E)); S, E = s.hist[0]; s.hist = s.hist[-s.skill:]
         else: S, E = s.S, s.E
         r = s.travel()

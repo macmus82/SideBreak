@@ -10,7 +10,7 @@
 extern u8 dirty_[18], black;
 #define TXT 0x0F                                          /* colours 7, letters live in the second bank */
 static const char *const place[7] = { "LANDFALL", "SITE THIRTEEN", "THE FLUE", "NIGHT TRAIN", "COLD STORE", "SECOND HIVE", "THE HEART" };
-FN void now_(void) { while (vq_left < 88) frame(); }
+FN void now_(void) { while (vq_left < VQ_ROOM) frame(); }
 FN void show(void) { u8 y; for (y = 0; y != 18; y++) if (dirty_[y]) { if (vq_left < 12) return; vq(1, (u16)tm_+((u16)y << 5), 0x9800+((u16)y << 5), 2); vq(1, (u16)ta_+((u16)y << 5), 0x9801+((u16)y << 5), 2); dirty_[y] = 0; } }
 FN void tick_(void) { show(); on = 0; frame(); }
 FN u16 lit(u16 c, u8 k) { u8 r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31; r = (r*k) >> 3; g = (g*k) >> 3; b = (b*k) >> 3; return r | (u16)g << 5 | (u16)b << 10; }

@@ -32,6 +32,7 @@ unsigned m_ser(M *m) { return m->nser; }
 int m_rd(M *m, int a) { return GB_safe_read_memory(&m->gb, a); }
 void m_aud(M *m, int16_t *p, int max) { m->aud = p; m->an = 0; m->amax = max; }
 int m_an(M *m) { return m->an; }
+void m_objs(M *m, int off) { GB_set_object_rendering_disabled(&m->gb, off); }
 void m_idle(M *m, int lo, int hi) { m->lo = lo; m->hi = hi; }
 int m_waits(M *m) { return m->gb.pc >= m->lo && m->gb.pc <= m->hi; }
 

@@ -2,11 +2,11 @@
 import itertools, os, sys, textwrap
 from multiprocessing import Pool
 import numpy as np
-import quant, story, arms, faces
+import quant, seam, story, arms, faces
 from scenes import TXT0
 from gen_ui import F57
 from pack import cached, GEN
-SRC = ['scenes.py', 'quant.py', 'rt.py', 'giant.py', 'paint.py']
+SRC = ['scenes.py', 'quant.py', 'seam.py', 'rt.py', 'giant.py', 'paint.py']
 F57 = dict(F57); F57.update(dict(a='2054545478', b='7F48444438', c='3844444420', d='384444487F', e='3854545418', f='087E090102', g='0C5252523E', h='7F08040478', i='00447D4000', j='2040443D00', k='7F10284400', l='00417F4000', m='7C04180478', n='7C08040478', o='3844444438', p='7C14141408', q='081414187C', r='7C08040408', s='4854545420', t='043F444020', u='3C4040207C', v='1C2040201C', w='3C4030403C', x='4428102844', y='0C5050503C', z='4464544C44'))
 F57[';'] = '0056360000'; F57['&'] = '3649552250'; F57['#'] = '147F147F14'
 PICT = {'{': ['........', '....22..', '...222..', '..2222..', '.22222..', '..2222..', '...222..', '....22..'], '}': ['........', '..22....', '..222...', '..2222..', '..22222.', '..2222..', '..222...', '..22....'], '|': ['........', '.222222.', '.233332.', '.233322.', '.233222.', '.222222.', '........', '........'], '~': ['........', '.222222.', '.2....2.', '.2....2.', '.2....2.', '.222222.', '........', '........'],
@@ -64,9 +64,13 @@ def fine(a, npal, limit, seed=0, dit=None, w=None, iters=22, seam=1.6, black=Fal
     pat, inv = np.unique(idx, axis=0, return_inverse=True); inv = inv.reshape(-1); assert len(pat) <= limit, len(pat); z = np.zeros(n, int)
     return dict(pal=PAL, tiles=pat, map=inv, own=own, fx=z, fy=z, rgb=quant.join(np.take_along_axis(PAL[own], idx[..., None], 1), wd), err=tot)
 def best(a, np_, lim, dit=None, w=None, seeds=3, black=False): return min((fine(a, np_, lim, sd, dit, w, black=black) for sd in range(seeds)), key=lambda q: q['err'])
+SHARED = 'both dawn1 dawn3'.split()                                                # large soft light: these are better off when all palettes share their colours
+def shared(a, w, black):
+    T = quant.split(a); N = seam.grid(len(T)//20, 20); P, o, _ = min((seam.master(T, 7, N, m, None, w, 2., (sd,), dit=.8) for m, sd in ((13, 0), (16, 0), (16, 1), (16, 2))), key=lambda q: q[2]); near = (((P-TXT0)@quant.W)**2).sum(-1) < (.006 if black else .0008); P[near] = TXT0
+    ix = quant.indices(T, P, o, .8); pat, inv = np.unique(ix, axis=0, return_inverse=True); z = np.zeros(len(T), int); return dict(pal=P, tiles=pat, map=inv.reshape(-1), own=o, fx=z, fy=z, rgb=quant.join(np.take_along_axis(P[o], ix[..., None], 1), 20))
 def pic(n):
     """palettes (56), map 18 x 32, colours 18 x 32, tiles"""
-    a, w, d = story.PICS[n](); h = a.shape[0]//8; q = best(a, 7, 328 if h == 18 else 240, d, w, 6 if n == 'title' else 4, n in BLACK); M = np.zeros((18, 32), np.uint8); A = np.full((18, 32), 0x0F, np.uint8); k = q['map'].reshape(h, 20)
+    a, w, d = story.PICS[n](); h = a.shape[0]//8; q = shared(a, w, n in BLACK) if n in SHARED else best(a, 7, 328 if h == 18 else 240, d, w, 6 if n == 'title' else 4, n in BLACK); M = np.zeros((18, 32), np.uint8); A = np.full((18, 32), 0x0F, np.uint8); k = q['map'].reshape(h, 20)
     M[:h, :20] = (128+k) & 255; A[:h, :20] = q['own'].reshape(h, 20) | (k > 255) << 3 | q['fx'].reshape(h, 20) << 5 | q['fy'].reshape(h, 20) << 6; P = np.zeros((7, 4, 3)); P[:len(q['pal'])] = q['pal']
     return bytes([len(q['tiles']) & 255, len(q['tiles']) >> 8])+bytes(6)+quant.word(P).astype('<u2').tobytes()+M.tobytes()+A.tobytes()+quant.enc(q['tiles']), q['rgb']
 def small(i):

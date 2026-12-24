@@ -7,7 +7,7 @@
    ceiling and a floor that stand still. What can be hit are the first aliens of the list (K_PART). */
 u8 bo_on, boss_bar, mk_n, mk_x[6], mk_y[6], mk_t[6]; i16 bo_hp, bo_max; static u8 mk_k[6];
 static u8 who, bo_f, bo_sf, bo_m, bo_sm, fs, fk, fn, fbk, buf, parts_[16], lf_, np, arm[3]; static u16 fa, ta; static giant_t G;
-static i16 X, Y, Vx, Vy; static i16 bxs, bys;                /* its picture's corner in sixteenths of a pixel; in pixels */
+static i16 X, Y, Vx, Vy; i16 bxs, bys;                       /* its picture's corner in sixteenths of a pixel; in pixels */
 static u8 st, t, k_, rage, pain_f, px, py, cx, side, gone[2]; static i16 pain, ghp[2]; static soldier *prey;
 enum { ENTER = 240, STUN, DIE, DEAD };
 #define GO(s, n) { st = (s); t = (n); }
@@ -40,17 +40,18 @@ FN void film(void) {
 }
 void boss_show(void) BANKED {
   ly_first(); if (!G.roam) { ly_add(0, shx, shy); ly_last(); return; }
-  ly_x = 8; ly_add(0, who == 3 ? (u8)(shx+(tick << 2)) : shx, 112+shy); ly_x = 0; ly_add(16, shx-(u8)bxs, shy-(u8)bys); ly_x = 8; ly_add(104, shx, 128-104+shy); ly_last();
+  ly_x = 8; ly_add(0, who == 3 ? (u8)(shx+(tick << 2)) : shx, 112); ly_x = 0; ly_add(16, shx-(u8)bxs, shy-(u8)bys); ly_x = 8; ly_add(104, shx, 128-104+shy); ly_last();
 }
 
 /* ---------------------------------------------------------------- the place */
 FN void arena(void) {
   u16 n, c = (u16)G.c+512; u8 k; u8 *b = (u8 *)0xD800;
-  memset(bgp, 0, 56); pal_new = P_BG; frame(); arena_begin(G.pb, G.p); memset(b, 0, 1024); while (vq_left < 80) frame(); vq(1, (u16)b, 0x9800, 64); frame(); vq(1, (u16)b, 0x9801, 64); vq(1, (u16)b, 0x9000, 1); frame();
+  memset(bgp, 0, 56); pal_new = P_BG; frame(); arena_begin(G.pb, G.p); memset(b, 0, 1024); while (vq_left < VQ_ROOM) frame(); vq(1, (u16)b, 0x9800, 64); frame(); vq(1, (u16)b, 0x9801, 64); vq(1, (u16)b, 0x9000, 1); frame();
   copy_far(G.cb, G.c, cm, 512); memset(cm+512, 0, 512);
   for (n = 0; n < G.na; n += k) { k = G.na-n > 64 ? 64 : (u8)(G.na-n); put_t(G.ab, (u16)G.a+(n << 4), n+1, k); frame(); }
-  if (G.roam) { vq(G.cb, c, 0x9DA0, 14); vq(G.cb, c+224, 0x9DA1, 14); }      /* rows 14, 15: the ceiling, 16 to 18: the floor; 13 and 19 for when the ground shakes */
-  else { vq(G.cb, c, 0x9800, 32); vq(G.cb, c+512, 0x9801, 32); } frame(); frame();
+  if (G.roam) { vq(G.cb, c, 0x9DA0, 14); vq(G.cb, c+224, 0x9DA1, 14); }      /* rows 14, 15: the ceiling, 16 to 18: the floor; 19 for when the ground shakes */
+  else { vq(G.cb, c, 0x9800, 32); vq(G.cb, c+512, 0x9801, 32); copy_far(G.cb, (u8 *)(c+480), b, 32); copy_far(G.cb, (u8 *)(c+992), b+32, 32); for (k = 32; k != 64; k++) b[k] ^= 0x40; vq(1, (u16)b, 0x9A00, 2); vq(1, (u16)b+32, 0x9A01, 2); }      /* the row below: the last one upside down */
+  frame(); frame();
 }
 
 /* ---------------------------------------------------------------- tools for all of them */
@@ -73,7 +74,7 @@ FN void shock(u8 x) { quake(14); sfx(S_STOMP); fx_new(X_DUST, x-20, 101, 12, 0);
 #define PY_(i) (ey[i])
 static const u8 w6[8] = { 0, 1, 2, 3, 4, 5, 0, 1 };
 FN u8 six(u8 sp) { static u8 a, b; if (++b >= sp) { b = 0; if (++a == 6) a = 0; } return a; }
-FN void tempest(u8 n) { storm_begin((who << 1)+(rage ? 1 : 0), 0); GO(n, 170); }
+FN void tempest(u8 n) { u8 k = (who << 1)+(rage ? 1 : 0); storm_begin(k, 0); say(Y_STORM+k, 70); GO(n, 170); }
 
 /* ---------------------------------------------------------------- 1 the Gatekeeper: a gate with an eye and two guns */
 FN void b1(void) {
@@ -191,8 +192,8 @@ FN void boss_in(void) {
 }
 FN void dying(void) {
   u8 i;
-  if (st == DEAD) { if (!t) gst = G_WIN; return; }
-  Vx = 0; if (who == 2 || who == 6) { Vy = Y < 12*16 ? 6 : 0; } else if (who == 3) Vy = t < 60 ? 12 : 0; else Vy = Y < 16*16 && G.roam ? 40 : 0; if (who != 3 && Vy > 6 && Y+Vy > 16*16) { Y = 16*16; Vy = 0; }
+  Vx = 0; if (who == 2 || who == 6) { Vy = Y < 12*16 ? 6 : 0; } else if (who == 3) Vy = (st == DEAD || t < 60) && Y < 112*16 ? 12 : 0; else Vy = Y < 16*16 && G.roam ? 40 : 0; if (who != 3 && Vy > 6 && Y+Vy > 16*16) { Y = 16*16; Vy = 0; }
+  if (st == DEAD) { if (!t) gst = G_WIN; return; }                /* it goes on falling or sinking until it lies there */
   i = I->nd-1-(u8)(t >> 6); if (t >> 6 >= I->nd) i = 0; bo_f = I->die+i;
   if (!(t & 7)) { fx_new(X_BOOM, cx+(vrnd() & 63)-32, bys+(G.h << 2)+(vrnd() & 63)-32, 0, 0); quake(6); sfx(t & 8 ? S_BOOM : S_BIGGORE); }
   if (!t) { flash(2, 14); quake(30); sfx(S_BIGBOOM); for (i = 0; i != 6; i++) fx_new(X_BOOM, cx+(SX(i*11) >> 1), bys+(G.h << 2)+(SY(i*11) >> 1), 0, 0); GO(DEAD, 110); }
@@ -204,24 +205,30 @@ void boss_hit(u8 i, u8 dmg, u8 how) BANKED {
   if (who == 0 && i) { ghp[i-1] -= d; if (ghp[i-1] <= 0 && !gone[i-1]) { gone[i-1] = 1; fx_new(X_BOOM, ex[i], ey[i], 0, 0); fx_new(X_SMOKE, ex[i], ey[i]-8, 20, 0); sfx(S_BIGBOOM); quake(10); points(50); item_new(i == 1 ? I_CORES : I_MED, ex[i]-24, 60, 0); gold(0, 0, 255); } d >>= 1; }
   bo_hp -= d; pain += d; points(1); if (!(tick & 3)) sfx(S_HIT); if (!pain_f) pain_f = 8;
   d = bo_hp < 0 ? 0 : (u16)bo_hp; { u16 m = bo_max/44; u8 b = m ? d/m : 0; if (b > 44) b = 44; if (d && !b) b = 1; if (b != boss_bar) { boss_bar = b; hud_new = 1; } }
-  if (bo_hp <= 0) { bo_hp = 0; st = DIE; t = (u8)(I->nd << 6)-1; if (I->nd > 3) t = 255; sto.on = 0; gold(0, 0, 255); slow_t = 60; flash(1, 14); sfx(S_BIGBOOM); song(0); for (i = np; i != NE; i++) if (en[i].kind) alien_hit(i, 250, 0, H_ALL); mk_n = 0; memset(mk_t, 0, 6); points(250); return; }
+  if (bo_hp <= 0) { bo_hp = 0; bo_open = 0; st = DIE; t = (u8)(I->nd << 6)-1; if (I->nd > 3) t = 255; sto.on = 0; gold(0, 0, 255); slow_t = 60; flash(1, 14); sfx(S_BIGBOOM); song(0); for (i = np; i != NE; i++) if (en[i].kind) alien_hit(i, 250, 0, H_ALL); mk_n = 0; memset(mk_t, 0, 6); points(250); return; }
   if (st == STUN) return;
   if (rage < 2 && bo_hp < (rage ? bo_max/3 : bo_max/3*2)) { rage++; pain = bo_max; sfx(S_ROAR); }
-  if (pain > bo_max/5) { pain = 0; Vx = 0; sto.on = 0; GO(STUN, 110); gold(0, 0, 255); stop_t = 6; quake(16); flash(1, 5); sfx(S_BIGGORE); points(100); if (hard && !(rnd() & 3)) item_new(I_CORE, cx, 60, 0); else item_new(I_MED, cx, 60, 0); }
+  if (pain > bo_max/5) { pain = 0; Vx = 0; sto.on = 0; GO(STUN, 130); bo_open = 1; gold(0, 0, 255); stop_t = 6; quake(16); flash(1, 5); sfx(S_BIGGORE); points(100); if (hard && !(rnd() & 3)) item_new(I_CORE, cx, 60, 0); else item_new(I_MED, cx, 60, 0); }
 }
+/* while it is stunned a soldier can get at it by hand, once */
+void boss_rip(void) BANKED {
+  u16 d = bo_max/14; if (!bo_open || st != STUN) return; bo_open = 0; if (d > (u16)bo_hp) d = bo_hp; bo_hp -= d-1; pain = 0; ripped(cx, bys+(G.h << 2), 1); gold(0, 0, 255); fx_new(X_BOOM, ex[pl[hand_].mark], ey[pl[hand_].mark], 0, 0); medal(MD_GIANT);
+  { u8 i = 0; while (arm[i] == 0 && i < 2) i++; boss_hit(i, 1, H_HAND | H_ALL); } if (t > 50) t = 50;
+}
+void boss_next(void) BANKED { film(); }                      /* first in a step: the others take what it leaves of the blank */
 void boss_step(void) BANKED {
   u8 i, r; soldier *q;
-  film(); if (t) t--;
+  if (t) t--;
   prey = pl+lead; if (co && (k_ & 1) && pl[lead ^ 1].act < A_DOWN) prey = pl+(lead ^ 1); px = PXH(prey); py = chest(prey); cx = (u8)(bxs+(G.w << 2));
   if (st == ENTER) boss_in(); else if (st >= DIE) dying();
   else if (st == STUN) {
     bo_f = I->stun+(who == 0 || who == 5 ? 0 : (tick >> 4) & 1); if (G.roam) { i16 g = who == 1 || who == 4 ? 16*16 : who == 3 ? (i16)(104-(G.h << 3)) << 4 : 8*16; Vy = Y < g-40 ? 36 : Y > g+60 ? -40 : 0; }
-    if (!t) { Vy = 0; if (who == 2) GO(7, 255) else if (who == 3) GO(6, 255) else if (who == 6) { Vy = 0; GO(8, 255); } else GO(0, 40); }
+    if (!t) { bo_open = 0; Vy = 0; if (who == 2) GO(7, 255) else if (who == 3) GO(6, 255) else if (who == 6) { Vy = 0; GO(8, 255); } else GO(0, 40); }
   }
   else if (st == 8) { bo_f = B7_IDLE; Vy = -20; if (Y <= 4*16) { Vy = 0; GO(0, 40); } }
   else switch (who) { case 0: b1(); break; case 1: b2(); break; case 2: b3(); break; case 3: b4(); break; case 4: b5(); break; case 5: b6(); break; case 6: b7(); break; }
   if (G.roam) { boss_move(); if (who != 3) { if (X < -24*16) { X = -24*16; Vx = 0; } i = 184-(G.w << 3); if (X > (i16)i << 4) { X = (i16)i << 4; Vx = 0; } } bxs = X >> 4; bys = Y >> 4; }
   marks_step(); parts();
-  if (pain_f) { pain_f--; if (G.roam && !light_t) { if (pain_f == 7) { copy_far(G.pb, G.p+56, bgp, 32); pal_new |= P_BG; } else if (pain_f == 4) { copy_far(G.pb, G.p, bgp, 32); pal_new |= P_BG; } } }
+  if (pain_f && !PAL_BUSY) { pain_f--; if (G.roam && !light_t) { if (pain_f == 7) { copy_far(G.pb, G.p+56, bgp, 32); bg_new(); } else if (pain_f == 4) { copy_far(G.pb, G.p, bgp, 32); bg_new(); } } }
   if (st < STUN) for (i = 0, q = pl; i != 2; i++, q++) if (q->act < A_TAG && !q->inv && q->act != A_DASH) for (r = 0; r != np; r++) if (er[r] > 5 && !(who == 4 && r == 2 && st != 2 && st != 4) && NEAR(PXH(q), ex[r], er[r]-4) && NEAR(chest(q), ey[r], eh[r]-1)) { soldier_hurt(i, 1, ex[r] > PXH(q)); break; }
 }

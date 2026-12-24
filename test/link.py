@@ -3,6 +3,7 @@ link.py seed ppm frames out.png [stage=N] [seg=N, 99: the giant] [run|rush] [har
 ppm: how far the second console's crystal is off; cut: the cable is pulled after so many frames; skip: stages end by themselves"""
 import sys, time, random
 from bot import *
+from figures import Eye
 t0 = time.time(); seed, ppm, N, out = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; opt = sys.argv[5:]; val = lambda n, d=0: next((int(o.split('=')[1]) for o in opt if o.startswith(n+'=')), d)
 mode = next((m for m in ('run', 'rush') if m in opt), 'camp'); L.m_steps.argtypes = (C.c_int, vp, C.c_int, C.c_int); L.m_stepr.restype = u8p; L.m_stepr.argtypes = (C.c_int, C.c_uint, C.POINTER(C.c_int)); L.m_poked.argtypes = (C.c_int,)
 a = GB(dirty=seed); b = GB(dirty=seed+9); L.m_run(b.m, 7+seed % 5); L.m_link(a.m, b.m); T = (a, b); I = []; bad = []; rk = random.Random(seed)
@@ -34,8 +35,8 @@ if not stage:
 if 'swap' in opt: tap('r', '')
 pair(); tap('a', '', 60)
 F = {n: fields(t) for n, t in (('pl', 'soldier'), ('en', 'alien'), ('bu', 'bullet'), ('it', 'item'))}; NUM = dict(pl=2, en=12, bu=val('nb', 16), it=6)
-VIS = dict(en=('shown', 'an', 'at', 'tile', 'pal', 'flash'), bu=('tile', 'at'), pl=(), it=())
-SINGLE = [('rs', 2), ('cores', 2), ('marks', 8), ('secs', 2), ('owned', 2), ('logs', 1), ('kills', 2), ('en_n', 1), ('bo_hp', 2), ('gst', 1), ('combo', 1), ('stage', 1), ('depth', 1), ('cam', 2), ('tide', 1), ('slow_t', 1), ('stop_t', 1), ('ex', 16), ('ey', 16), ('er', 16), ('sh', 256), ('cm', 1024), ('charge', 1), ('sky_t', 1), ('capt', 1), ('gold_n', 1), ('boon', 10), ('hurts', 1), ('mk_t', 6), ('mk_x', 6)]
+VIS = dict(en=('shown', 'an', 'at', 'tile', 'pal', 'flash'), bu=('tile', 'at'), pl=(), it=('sent',))
+SINGLE = [('rs', 2), ('cores', 2), ('marks', 8), ('secs', 2), ('owned', 2), ('logs', 1), ('kills', 2), ('en_n', 1), ('bo_hp', 2), ('gst', 1), ('combo', 1), ('stage', 1), ('depth', 1), ('cam', 2), ('tide', 1), ('slow_t', 1), ('stop_t', 1), ('ex', 16), ('ey', 16), ('er', 16), ('sh', 256), ('cm', 1024), ('charge', 1), ('sky_t', 1), ('capt', 1), ('gold_n', 1), ('boon', 10), ('hurts', 1), ('fever', 1), ('combo_t', 1), ('rips', 1), ('parries', 1), ('grazes', 1), ('deal', 1), ('deal_st', 1), ('mk_t', 6), ('mk_x', 6)]
 MASK = {n: np.array([not any(o <= k % F[n][1] < o+z for q in VIS[n] for o, z, _ in (F[n][0][q],)) for k in range(F[n][1]*NUM[n])]) for n in F}
 for i, g in enumerate(T): L.m_steps(i, g.m, g.ad('pads'), g.ad('tick')); g.sl = 0; g.tk = None      # the memory of both at the end of every single step
 def state(M):
@@ -50,12 +51,13 @@ def steps(keep):
         while g.sl < n:
             r = L.m_stepr(i, g.sl, C.byref(t)); g.sl += 1; g.tk = t.value if g.tk is None else g.tk+((t.value-g.tk) & 255)
             if keep: hist.setdefault(g.tk, {})[i] = state(np.ctypeslib.as_array(r, (0x2000,)))
-A, B = Bot(a, 3), Bot(b, 3); IN = lambda g: g.get('wy') == 128; f = cmp_ = alone_ = diff = menus = lost = gf = vf = 0; cut = val('cut'); rooms = set(); snap = godT = skipT = 0; ended = 0; ge = 7
+eye = Eye(a); seen_ = odd = 0; A, B = Bot(a, 3), Bot(b, 3); IN = lambda g: g.get('wy') == 128; f = cmp_ = alone_ = diff = menus = lost = gf = vf = 0; cut = val('cut'); rooms = set(); snap = godT = skipT = 0; ended = 0; ge = 7
 while f < N:
     if IN(a) and IN(b):
         rooms.add((a.get('stage')+1, 'giant' if a.get('bo_on') else a.get('depth'))); a.hold(A.think()); b.hold(B.think()); t1 = a.get('tick')
         for _ in range(2):
-            both(1); f += 1
+            both(1); f += 1; q = IN(a) and eye.look(vf > 120); seen_ += vf > 120
+            if q: odd += 1; odd < 5 and print('figures at', f, q); odd < 5 and pair()
             lost or steps(True)
         gf += (a.get('tick')-t1) & 255; vf += 2; W = []; free = L.m_poked(0) and L.m_poked(1)
         if free and 'god' in opt and f-godT > 20: godT = f; W += [('pl', 6, i, 'hp') for i in (0, 1)]
@@ -86,6 +88,7 @@ while f < N:
     if not cut and not (a.get('lk_on') and b.get('lk_on')): ended = 1; print('link ended at', f, 'why', a.get('lk_why'), b.get('lk_why')); break
     if f-snap > max(N//14, 300): snap = f; pair()
 print(f'{mode} seed {seed} ppm {ppm}: {len(rooms)} places {sorted(rooms, key=str)[:9]}, {menus} looks at screens, kills {w(a, "kills")}, compared {cmp_} steps ({alone_} on one side only), {diff} differ, damaged bytes {a.get("lk_bad")} {b.get("lk_bad")}, speed {100*gf//max(vf, 1)}%', 'lost' if lost else '')
+if odd: fail(f'{odd} of {seen_} pictures with a wrong figure')
 if diff: fail('the two games differ')
 if cmp_ < .4*f: fail(f'only {cmp_} of {f} steps compared')
 if ended and (a.get('lk_why') or b.get('lk_why')): fail('the link was lost')
