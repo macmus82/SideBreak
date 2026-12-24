@@ -86,7 +86,7 @@ Everything here was measured on `dist/SideBreak.gbc` or on a build of the same c
 - **Whole games.** A bot played six games from the title to an ending, with normal damage. Normal took it 15 to 22 minutes and 3 to 13 deaths, Hard 15
   and 27 minutes with 2 and 21 deaths.
 - **Giants, first try, six fights each.** On Normal the bot won 4 to 6 of 6 against every giant. On Hard 1 to 6 of 6; the Pale Brute is the worst.
-- **Speed.** Over a whole game 1 to 2 pictures in 100 are skipped, most of them in the last stage and on the way out (up to 6 in 100). With nine aliens on
+- **Speed.** Over a whole game 1 to 2 pictures in 100 are skipped, almost half of them in the last stage and on the way out (up to 6 in 100). With nine aliens on
   the screen it can be every other one for about a second. The game keeps its speed when that happens.
 - **Two consoles.** Fifteen linked games, crystals up to 100 ppm apart: both sides stayed the same at every step that was compared.
 - **Saves.** The power was cut at each of the 44 bytes of a save: the old or the new game was always there.
