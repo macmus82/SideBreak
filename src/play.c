@@ -3,7 +3,8 @@
 #include "snd.h"
 #include "ui.h"
 /* One stage after another. */
-u8 gmode, depth, deaths, hurts, top_combo, s_logs; u16 secs, skipped; static u8 frac_, s0_secs; static u16 s_time, s_kills;
+u8 gmode, depth, deaths, s_deaths, hurts, top_combo, s_logs, mission; u16 secs, skipped; u8 boon[N_BOON]; static u8 frac_, song_;
+FN void mus_go(void) { song(song_); }
 u8 dbg_stage, dbg_seg, dbg_boss, dbg_god;                    /* tests write here */
 #ifdef PROF
 u8 pg[4];
@@ -15,7 +16,7 @@ FN u16 lit(u16 c, u8 k) { u8 r = c & 31, g = (c >> 5) & 31, b = (c >> 10) & 31; 
 static u16 __at(0xDC00) want_[64];
 void fade_out(void) BANKED { u8 k, i; u16 *b = (u16 *)bgp; memcpy(want_, bgp, 128); for (k = 7; k != 255; k--) { on = 40; settle(); for (i = 0; i != 64; i++) b[i] = lit(want_[i], k); pal_new = P_BG | P_OB; frame(); on = 40; frame(); } on = 0; frame(); }
 void fade_in(void) BANKED { u8 k, i; u16 *b = (u16 *)bgp; memcpy(want_, bgp, 128); for (k = 1; k != 9; k++) { settle(); for (i = 0; i != 64; i++) b[i] = lit(want_[i], k); pal_new = P_BG | P_OB; draw(); hud_step(); frame(); frame(); } }
-FN void step(void) {
+FN void game_step(void) {
   if (stop_t) { stop_t--; return; }                          /* everything holds its breath for a moment when something hits hard */
   if (slow_t) { slow_t--; if (slow_t & 1) { soldiers_step(); return; } }
   soldiers_step(); bullets_step(); aliens_step(); shots_step(); storm_step(); items_step(); if (bo_on) boss_step(); level_step();
@@ -26,24 +27,84 @@ FN void step(void) {
    for the blank: what one step leaves over helps the next. When that isn't enough either, the last picture stays for one frame more (two
    at most) and the game keeps its speed. */
 FN u8 run(void) {
-  u8 g, e, t, sc = 60, dc = 40, held = 0; static u8 pw;
+  u8 g, e, t, sc = 60, dc = 40, held = 0, won = 0; static u8 pw;
   while (1) {
     if (sc+dc < 96) settle();
     if (lk_on) { t = lines(); pads(); t = lines()-t; pw += t > 60 ? 60 : t; pw -= pw >> 3; if (pw > 180) { pw = 0; due++; } } else pads();
-    tick++; t = lines(); step(); g = lines()-t; if (g > sc) sc = g; else if (sc) sc--; PG(3, g);
+    tick++; t = lines(); game_step(); g = lines()-t; if (g > sc) sc = g; else if (sc) sc--; PG(3, g);
     settle(); while ((u8)(due-frames-2) < 100) { __asm__("halt\nnop"); }
     g = spent(); PG(0, g); PG(1, dc);
     if (held < 2 && (g == 255 || g+dc > 150)) { held++; skipped++; if (vq_left < 40) { on = 40; post(); } }
     else { held = 0; if (g == 255) { due = frames+1; g = spent(); } draw(); e = spent(); PG(2, e); if (e == 255) { if (dc < 80) dc += 3; } else { e -= g; dc = (u8)((dc+e+1) >> 1); } hud_step(); post(); }
     due++; if (++frac_ == 60) { frac_ = 0; secs++; }
-    if ((hit[0] | (co ? hit[1] : 0)) & J_START) { if (ui_pause()) return G_QUIT; hud_new = 1; }
-    if (gst == G_DEAD || gst == G_WIN) return gst;
-    if (gst == G_EXIT && SCRX(PXH(pl+lead)) > 144 && SCRX(PXH(pl+lead)) < 200) return G_EXIT;
+    if ((hit[0] | (co ? hit[1] : 0)) & J_START) { if (gst != G_WIN && ui_pause()) return G_QUIT; hud_new = 1; }
+    if (gst == G_DEAD || lk_why) return G_DEAD;
+    if (gst == G_WIN) { if (!won) { won = 1; song(M_CLEAR); say(Y_CLEAR, 200); } if (++won == 170) return G_WIN; }
+    if (gst == G_EXIT) { u8 v = up_ ? SCRY(PYH(pl+lead)) : SCRX(PXH(pl+lead)); if (up_ ? v < 48 : v > 142 && v < 200) return G_EXIT; }
   }
 }
-FN void enter(u8 seg) { level_begin(seg); soldiers_init(); soldiers_place(camx+36, 96); hud_init(); light(0); fade_in(); due = frames+1; }
+FN void ready_(void) { hud_init(); light(0); mus_go(); fade_in(); due = frames+1; }
+FN void stage_in(u8 seg) { level_begin(seg); soldiers_init(); soldiers_place(camx+36, 96); ready_(); }
+FN void heal(u8 n) { u8 i; for (i = 0; i != 2; i++) { pl[i].hp = pl[i].hp+n > pl[i].hpmax ? pl[i].hpmax : pl[i].hp+n; pl[i].mk = marks[pl[i].wpn] > pl[i].mk ? marks[pl[i].wpn] : pl[i].mk; } }
+FN u8 duel(u8 n) { u8 r; song_ = n == 6 ? M_FINAL : n & 1 ? M_BOSS2 : M_BOSS1; boss_start(n); soldiers_init(); soldiers_place(30, 96); ready_(); r = run(); fade_out(); bo_on = 0; boss_bar = 0; song(0); return r; }
+FN void keep(void) { u8 i; for (i = 0; i != 2; i++) { sv.wpn[i] = pl[i].wpn; sv.hpmax[i] = pl[i].hpmax; } sv.cur = cur; memcpy(sv.marks, marks, 8); memcpy(sv.boon, boon, N_BOON); sv.cores = cores; sv.owned = owned; sv.secs = secs; sv.kills = kills; sv.score = score; sv.diff = diff; sv.deaths = deaths; rec.logs |= logs; }
+/* a stage and its giant, as often as it takes. 1: done, 0: given up */
+FN u8 stage_go(u8 n, u8 seg) {
+  u8 r;
+  while (1) {
+    sv.seg = seg;
+    if (seg != DOOR) {
+      stage_load(n); song_ = stages[n].song; say(Y_STAGE1+n, 150); stage_in(seg); r = run(); fade_out(); song(0);
+      if (r == G_EXIT) { seg = DOOR; heal(2); continue; } seg = chk_seg; sv.seg = seg;
+    } else { r = duel(n); if (r == G_WIN) return 1; }
+    if (r == G_QUIT) return 0;
+    deaths++; s_deaths++; sv.deaths = deaths; if (lk_why) return 0; if (!mission) { keep(); save_game(); }
+    if (!ui_over(seg)) return 0;
+    heal(9);
+  }
+}
+FN void fresh(void) {
+  u8 i; memset(pl, 0, sizeof pl); memset(marks, 0, 8); memset(boon, 0, N_BOON); cores = 0; owned = 3; secs = 0; kills = 0; deaths = 0; charge = 60; depth = 0; cur = 0; hard = diff; logs = rec.logs; score_set(0);
+  pl[0].hpmax = 5; pl[1].hpmax = 4; if (!diff) { pl[0].hpmax++; pl[1].hpmax++; } pl[1].wpn = W_BREACH; for (i = 0; i != 2; i++) pl[i].hp = pl[i].hpmax; lead = 0; sv.seg = 0; sv.deaths = 0;
+}
+FN void back(void) { u8 i; fresh(); for (i = 0; i != 2; i++) { pl[i].wpn = sv.wpn[i] & 7; pl[i].hpmax = pl[i].hp = sv.hpmax[i]; } cur = sv.cur & 1; memcpy(marks, sv.marks, 8); memcpy(boon, sv.boon, N_BOON); cores = sv.cores; owned = sv.owned | 3; secs = sv.secs; kills = sv.kills; deaths = sv.deaths; score_set(sv.score); for (i = 0; i != 2; i++) pl[i].mk = marks[pl[i].wpn]; }
+FN void endings(void) {
+  u8 good; good = (logs & 127) == 127; song(M_ENDING); if (good) { ui_story(PIC_BOTH, PIC_DAWN2); } else if (cur) { ui_story(PIC_HOLD2, PIC_HOLD2); ui_story(PIC_DAWN3, PIC_DAWN3); } else ui_story(PIC_HOLD, PIC_DAWN1);
+  if (!mission) { sv.stage = 0; save_game(); } ui_result(0, good);
+}
+/* out of there before it all comes down: pieces of the second hive, and fire that comes from behind */
+FN u8 escape(void) {
+  u8 r; while (1) { stage_load(5); gmode = 4; song_ = M_ESCAPE; stage_in(0); say(Y_RUN, 160); r = run(); fade_out(); gmode = 0; song(0); if (r == G_EXIT) return 1; if (r == G_QUIT || lk_why) return 0; deaths++; if (!ui_over(1)) return 0; heal(9); }
+}
+FN void campaign(u8 cont) {
+  u8 n, seg; u16 t0;
+  if (cont) { back(); n = sv.stage-1; seg = sv.seg; } else { fresh(); n = 0; seg = 0; sv.stage = 1; keep(); save_game(); song(M_STORY); ui_story(PIC_FLEET, PIC_VERGE); }
+  for (; n != 7; n++, seg = 0) {
+    if (!seg) { song(M_STORY); ui_story(PIC_S1+n, PIC_S1+n); } if (rec.open < n+1) { rec.open = n+1; save_rec(); }
+    hurts = top_combo = s_deaths = 0; t0 = secs; heal(9); if (!stage_go(n, seg)) { keep(); save_game(); save_rec(); return; } if (lk_why) return;
+    ui_rank(secs-t0); if (n == 6) break; ui_boon(); ui_armoury(); sv.stage = n+2; sv.seg = 0; keep(); save_game();
+  }
+  song(M_STORY); ui_story(PIC_CHARGE, PIC_CHARGE); if (!escape()) return; endings();
+}
+FN void single(void) {                                       /* a mission: one stage with what a soldier would have by then */
+  u8 n = stage, i; u16 t0; mission = 1; fresh(); stage = n; owned = 255; cores = (u16)n*12; for (i = 0; i != n; i++) boon[(i*3+1)%9]++; ui_armoury(); song(M_STORY); hurts = top_combo = s_deaths = 0; t0 = secs;
+  if (stage_go(n, 0)) { ui_rank(secs-t0); if (n == 6 && (logs & 127) == 127) { ui_story(PIC_CHARGE, PIC_CHARGE); endings(); } } rec.logs |= logs; save_rec(); mission = 0;
+}
+FN void endless(void) {
+  u8 r, n, was = 255, foe = 255; fresh(); owned = 255; n = 0; r = G_EXIT;
+  for (depth = 1; ; depth++) {
+    if (depth > 1) { do n = rndn(7); while (n == was || stages[n].up); } was = n; stage_load(n); song_ = depth & 1 ? M_SURVIVE : stages[n].song; stage_in(0); say(Y_RUN, 100); r = run(); fade_out(); song(0); if (r != G_EXIT) break;
+    if (depth%3 == 0) { do n = rndn(7); while (n == foe); foe = n; r = duel(n); if (r != G_WIN) break; heal(2); }
+    points(250); ui_boon(); if (lk_why) return;
+  }
+  points(cores > 200 ? 200 : cores); depth--; ui_result(1, depth);
+}
+FN void rush(void) { u8 n; fresh(); owned = 255; for (n = 0; n != 7; n++) { if (!n) ui_armoury(); if (duel(n) != G_WIN) break; if (lk_why) return; heal(2); cores += 12; if (n != 6) ui_boon(); } ui_result(2, n); }
 void play(void) BANKED {
-  u8 r; wait(3); vq(ART(FX), 0x8200, 32); frame(); vq(ART(FX)+512, 0x8400-0, 64); frame(); wait(2);
-  opt = 7; pl[0].hp = pl[0].hpmax = 5; pl[1].hp = pl[1].hpmax = 4; pl[1].wpn = W_BREACH;
-  while (1) { stage_load(dbg_stage); enter(dbg_seg); do r = run(); while (r == G_QUIT); fade_out(); pl[0].hp = 5; pl[1].hp = 4; }
+  u8 m; wait(3); ui_boot(); wait(2);
+  if (dbg_stage | dbg_boss) { fresh(); while (1) { if (dbg_boss) duel(dbg_boss-1); else { stage_load(dbg_stage-1); song_ = stages[dbg_stage-1].song; stage_in(dbg_seg); run(); fade_out(); } heal(9); } }      /* tests start here */
+  while (1) {
+    if (lk_on) link_stop(); ui_home(); mission = 0; m = ui_title(); if (m == M_LINK) { m = ui_link(); if (m == 255) continue; } gmode = m == M_RUN ? 1 : m == M_RUSH ? 2 : 0;
+    if (m == M_PICK) single(); else if (gmode == 1) endless(); else if (gmode == 2) rush(); else campaign(m == M_CONT); boss_bar = 0; bo_on = 0;
+  }
 }

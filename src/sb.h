@@ -41,7 +41,7 @@ void settle(void); void post(void); u8 lines(void); u8 spent(void);
 #define P_OB 2
 void vq(u8 bank, u16 src, u16 dst, u8 n);          /* dst: bit 0 set = vram bank 1 */
 void cq(u8 col);                                   /* column col of the map takes its colours from ca */
-void ly_first(void); void ly_add(u8 line, u8 sx, u8 sy); void ly_last(void);      /* from this line on the picture is moved by sx, sy */
+void ly_first(void); void ly_add(u8 line, u8 sx, u8 sy); void ly_last(void); extern u8 ly_x;      /* from this line on the picture is moved by sx, sy */
 void frame(void);                                  /* show what was prepared, wait for the next frame */
 void wait(u8 n);
 void copy_far(u8 bank, const void *src, void *dst, u16 n); u8 peek_far(u8 bank, u16 src);
@@ -148,9 +148,9 @@ extern u8 sh_ev, bu_ev, rot, shx, shy; extern u8 __at(0xFFD0) shot_look[10];
 extern u16 cam, cam_end; extern u8 camx, camy, stage, stop_t, slow_t, shake, light_st, light_t, gmode, goal, tide, up_;      /* cam: how far the screen has come; cam_end: how far it may */
 void stage_load(u8 n) BANKED; void level_step(void) BANKED; void level_show(void) BANKED; void level_begin(u8 seg) BANKED; void light(u8 st) BANKED; void flash(u8 st, u8 t); void quake(u8 n); void colours(const u8 *c) BANKED;
 enum { G_GO, G_HOLD, G_CAPT, G_BOSS, G_WIN, G_DEAD, G_QUIT, G_EXIT }; extern u8 gst;
-extern u8 chk_seg;
+extern u8 chk_seg; extern u16 tide_h; void arena_begin(u8 bank, const u8 *pal) BANKED;
 /* ---------------------------------------------------------------- giants */
-extern u8 bo_on, boss_bar, bo_x, bo_y; extern i16 bo_hp, bo_max; void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 how) BANKED; void film_step(void) BANKED;
+extern u8 depth; extern u8 bo_on, boss_bar; void boss_show(void) BANKED; extern i16 bo_hp, bo_max; void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 how) BANKED;
 extern u8 mk_n, mk_x[6], mk_y[6], mk_t[6];
 
 void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(u8 n, u8 t) BANKED; void points(u8 n) BANKED;

@@ -26,7 +26,7 @@ def px(rows): return np.array([[int(c) for c in r] for r in rows], np.uint8)
 def face(who):
     """16x16, status bar colours: 0 steel, 1 dark, 2 amber, 3 cream"""
     P = M.body(who, M.REST, 0, 2, gun=False, wind=.5).arr(); P[:, [1, 3, 4, 5, 6, 7, 8, 9, 10]] *= 1.72
-    pr, o = shoot(P, 16, 16, 6.5, 52 if who == 'rusk' else 52, yaw=270+38, ss=6, pitch=math.radians(4), light=M.LIGHT); img = pixels(pr, o, M.MATS, P, 16, 16, 6, outline=False)
+    pr, o = shoot(P, 16, 16, 6.5, 45, yaw=270+38, ss=6, pitch=math.radians(4), light=M.LIGHT); img = pixels(pr, o, M.MATS, P, 16, 16, 6, outline=False)
     lut = np.array([1, 1, 0, 2, 0, 0, 2, 3], np.uint8) if who == 'rusk' else np.array([1, 1, 0, 0, 0, 0, 2, 3], np.uint8); return lut[img]
 
 
@@ -50,10 +50,37 @@ def badge(c):
 def build(pk):
     import spr
     pk.add('BADGES', b''.join(spr.grid(badge(c), 2, 1) for c in 'RBDALSWF')); t = hud(); assert len(t) == 56, len(t); pk.add('HUD', quant.enc(np.array(t).reshape(-1, 64)))
-    pk.add('HUDAT', bytes([0x8F]*64)); f = b''.join(quant.enc(quant_split(face(w))) for w in ('rusk', 'vey')); pk.add('FACES', f)
+    pk.add('HUDAT', bytes([0x8F]*64)); f = b''.join(quant.enc(quant_split(face(w))) for w in ('rusk', 'vey')); pk.add('FACES', f); pk.add('RANKS', b''.join(quant.enc(quant_split(big(c))) for c in 'CBAS')); pk.add('ICONS', b''.join(quant.enc(quant_split(icon(i))) for i in range(10)))
+def big(c):
+    """32 x 32: S, A, B or C, cast in metal"""
+    from scipy.ndimage import gaussian_filter, zoom, distance_transform_edt as edt
+    g = np.zeros((9, 7), bool)
+    for i in range(5):
+        v = int(F57[c][i*2:i*2+2], 16)
+        for y in range(7): g[y+1, i+1] = v >> y & 1
+    n = 4; a = zoom(np.kron(g, np.ones((8, 8))).astype(float), (4*32/72, 4*32/56), order=1); m = gaussian_filter(a, 4.5) > .46; d = edt(m)/n; h = gaussian_filter(np.minimum(d, 2.4), 1.2); gy, gx = np.gradient(h, 1/n); lit = (gx+gy)*.9; o = np.zeros((128, 128)); y = np.mgrid[0:128, 0:128][0]/128
+    o[edt(~m)/n < 1.3] = 1; o[m] = 2; o[m & (lit > .35)] = 3; o[m & (lit < -.5)] = 1; o[m & (d > 2) & (np.abs(y-.42) < .05)] = 3; return np.array([[np.bincount(o[j*4:j*4+4, i*4:i*4+4].astype(int).ravel(), minlength=4).argmax() for i in range(32)] for j in range(32)], np.uint8)
+def icon(n):
+    """16 x 16: what can be chosen after a stage. Colours: ground, teal, amber, cream"""
+    S = 8; y, x = np.mgrid[0:16*S, 0:16*S]/S; o = np.zeros((16*S, 16*S), int); R = np.hypot(x-8, y-8)
+    def box(c, a, b, e, f): o[(x >= a) & (x < e) & (y >= b) & (y < f)] = c
+    def disc(c, a, b, r): o[np.hypot(x-a, y-b) < r] = c
+    def line(c, a, b, e, f, w=1.): dx, dy = e-a, f-b; t = np.clip(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy+1e-6), 0, 1); o[np.hypot(x-a-t*dx, y-b-t*dy) < w] = c
+    def ring(c, r, w): o[np.abs(R-r) < w] = c
+    if n == 0: box(1, 1, 4, 15, 15); box(2, 2, 5, 14, 14); box(1, 5, 2, 11, 4); box(0, 6, 3, 10, 4); box(3, 7, 6, 9, 13); box(3, 4.6, 8.5, 11.4, 10.5)
+    elif n == 1: [(box(2, a, 6, a+3, 14), disc(2, a+1.5, 6, 1.5), box(3, a, 7, a+1, 13), box(1, a, 12, a+3, 14)) for a in (2, 6.5, 11)]; [disc(3, a, 2.6, .8) for a in (3.5, 8, 12.5)]
+    elif n == 2: [box(1 if i % 2 else 3, 2, 2+i*2, 14, 3+i*2) for i in range(6)]; box(2, 6.5, 1, 9.5, 15); box(3, 7, 2, 8, 14)
+    elif n == 3: [line(2, 8+4.6*s, 5, 8, 13, 1.7) for s in (-1, 1)]; disc(2, 5, 5.3, 3.1); disc(2, 11, 5.3, 3.1); line(2, 5, 6, 8, 12, 2.4); line(2, 11, 6, 8, 12, 2.4); disc(3, 4.6, 4.6, 1.2); line(1, 8, 6, 8, 11, .8)
+    elif n == 4: box(3, 6.8, 0, 9.2, 11); box(2, 5.6, 0, 6.8, 11); box(2, 9.2, 0, 10.4, 11); line(1, 2, 14, 14, 14, 1.); disc(2, 8, 12, 3); disc(3, 8, 12, 1.8)
+    elif n == 5: [(box(1, a, 2, a+4, 9), box(3, a+.8, 2.8, a+1.8, 8), line(2, a+2, 10, a+2, 13.6, 1.5), line(3, a+2, 10, a+2, 12, .8)) for a in (2.5, 9.5)]; box(1, 6, 4, 10, 6)
+    elif n == 6: ring(1, 6.4, 1.); disc(2, 8, 8, 4); disc(0, 8, 8, 2.6); line(3, 8, 8, 12, 4, .8); disc(3, 12, 4, 1.2)
+    elif n == 7: box(1, 1, 6, 15, 10); box(2, 1.8, 6.8, 14.2, 9.2); box(3, 7, 4, 11, 12); box(1, 8, 5, 10, 11)
+    elif n == 8: disc(1, 8, 6.5, 5.6); box(1, 2.4, 6.5, 13.6, 13); [disc(1, 4.2+i*3.7, 13, 1.9) for i in range(3)]; disc(3, 6, 6.6, 1.5); disc(3, 10.4, 6.6, 1.5); disc(0, 6.4, 6.9, .7); disc(0, 10.8, 6.9, .7); line(2, 12.7, 4.5, 12.7, 11, .5)
+    else: disc(3, 8, 6.5, 5.4); box(3, 5, 10, 11, 14); disc(0, 5.8, 6.8, 1.6); disc(0, 10.2, 6.8, 1.6); box(0, 6.4, 11.4, 7.2, 14); box(0, 8.6, 11.4, 9.4, 14); line(0, 8, 8.6, 8, 9.6, .5); disc(2, 5.8, 6.8, .7); disc(2, 10.2, 6.8, .7)
+    return np.array([[np.bincount(o[j*S:j*S+S, i*S:i*S+S].ravel(), minlength=4).argmax() for i in range(16)] for j in range(16)], np.uint8)
 def quant_split(a): h, w = a.shape; return a.reshape(h//8, 8, w//8, 8).transpose(0, 2, 1, 3).reshape(-1, 64)
 
 
 if __name__ == '__main__':
     from PIL import Image
-    c = np.array([(56, 98, 98), (16, 24, 24), (255, 165, 58), (255, 238, 222)], np.uint8); a = np.hstack([face('rusk'), face('vey')]); b = np.hstack(hud()[:28]); a = np.pad(a, ((0, 0), (0, b.shape[1]-32))); im = Image.fromarray(c[np.vstack([a, b])]); im.resize((im.width*5, im.height*5), 0).save(sys.argv[1])
+    c = np.array([(56, 98, 98), (16, 24, 24), (255, 165, 58), (255, 238, 222)], np.uint8); a = np.hstack([np.pad(face('rusk'), ((0, 16), (0, 0))), np.pad(face('vey'), ((0, 16), (0, 0)))]+[big(c) for c in 'SABC']+[np.pad(icon(i), ((0, 16), (0, 0))) for i in range(10)]); b = np.hstack(hud()[:28]); w = max(a.shape[1], b.shape[1]); a = np.pad(a, ((0, 0), (0, w-a.shape[1]))); b = np.pad(b, ((0, 0), (0, w-b.shape[1]))); im = Image.fromarray(c[np.vstack([a, b])]); im.resize((im.width*5, im.height*5), 0).save(sys.argv[1])

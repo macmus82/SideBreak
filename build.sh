@@ -5,7 +5,7 @@ cd "$(dirname "$0")"; mkdir -p build/obj build/gen dist
 ln -sfn "${GBDK_HOME:-$HOME/Library/Application Support/modretro-chromatic/toolchain/.local/gbdk}" build/gbdk      # lcc dislikes spaces
 PY="${PYTHON:-build/venv/bin/python}"; LCC=build/gbdk/bin/lcc
 [ -n "$NOGEN" ] || $PY tools/gen.py
-O=build/obj; N=250; [ -n "$PROF" ] && O=build/objp && mkdir -p $O; [ "$1" = release ] && { N=${ALLOCS:-3000}; O=build/objr; mkdir -p $O; }
+O=build/obj; N=${ALLOCS:-60}; [ -n "$PROF" ] && O=build/objp && mkdir -p $O; [ "$1" = release ] && { N=${ALLOCS:-3000}; O=build/objr; mkdir -p $O; }
 cmp -s build/gen/assets.h build/gen/assets.old || { cp build/gen/assets.h build/gen/assets.old; rm -f build/obj/*.o build/objr/*.o build/objp/*.o; }
 CF="-Wa-l -Wl-m -Wl-j -Isrc -Ibuild/gen -Wf--max-allocs-per-node$N -Wf--opt-code-speed${PROF:+ -DPROF}"; pids=()
 for f in src/*.c build/gen/*.c; do o=$O/$(basename "${f%.c}").o

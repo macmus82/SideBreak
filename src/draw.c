@@ -28,7 +28,7 @@ FN void man(u8 i) {
   if (i && m->act == A_DASH && (tick & 1)) return;
   sx = PXH(m)-shx; sy = PYH(m)-shy; if (m->act == A_TAG && m->t < 6) sy -= (u8)(6-m->t) << 3;
   if (m->kick && m->act < A_CUT) sx += m->dir ? 1 : -1;
-  fd_p = mlist[i]; fd_t = i << 4; fd_a = 0; fd_m = m->dir; fig_draw(sy, sx);
+  fd_p = mlist[i]; fd_t = i << 4; fd_a = m->dir ? 0x20 : 0; fd_m = m->dir; fig_draw(sy, sx);
 }
 FN void pair(u8 y, u8 x, u8 t, u8 a) { if (a & 0x20) { spr(y, x, t+2, a); spr(y, x+8, t, a); } else { spr(y, x, t, a); spr(y, x+8, t+2, a); } }
 static u8 boom_c[2] = { 255, 255 };
@@ -94,7 +94,7 @@ FN void core_show(void) {
   if (m->act == A_CUT && m->t > 2 && m->t < 12) { i = m->t < 7 ? T_ARC0 : T_ARC1; if (m->dir) pair(y-3, x-20, i, 0x24); else pair(y-3, x+4, i, 4); }
   if (capt != 255 && er[capt]) { u8 u = ex[capt]-shx+4, v = ey[capt]-eh[capt]-shy-3-((tick >> 4) & 1); if (u < 172 && v < 150) spr(v, u, T_SKULL, 3); }      /* a captain wears its rank */
   if ((near_t || sto.on) && m->act <= A_PRONE && !m->inv) spr(y, x+(m->dir ? -1 : 1), T_FLAKE, tick & 2 ? 4 : 3);
-  if (goal && (goal & 16) && gst == G_GO) { spr(72, 146, T_GO, 3); spr(72, 154, T_GO, 3); }
+  if (goal && (goal & 16) && gst == G_GO && !up_) { spr(72, 146, T_GO, 3); spr(72, 154, T_GO, 3); }
 }
 void draw(void) BANKED {
   settle(); level_show(); on = 0; if (++rot == NE) rot = 0;
@@ -127,7 +127,7 @@ FN void num(u8 *p, u8 n) { u8 t = 0; while (n > 9) { n -= 10; t++; } if (t) *p++
 /* points: tens, times the chain */
 static u8 sc_[6] = { 0 }; static u16 owe;
 void points(u8 n) BANKED { u8 k = 1+(combo >> 2); if (k > 8) k = 8; while (k) { owe += n; k--; } }
-FN void count(void) { u16 n = owe > 60 ? owe >> 3 : owe; u8 i, c, d; if (!owe) return; owe -= n; score += n; if (score > 999999UL) score = 999999UL; for (i = 5, c = 0; i != 255; i--) { d = n%10; n /= 10; c += sc_[i]+d; if (c > 9) { sc_[i] = c-10; c = 1; } else { sc_[i] = c; c = 0; } } if (c) memset(sc_, 9, 6); hud_new = 1; }
+FN void count(void) { u8 n = owe > 60 ? owe > 2000 ? 250 : (u8)(owe >> 3) : (u8)owe, i, c, d; if (!owe) return; owe -= n; score += n; if (score > 999999UL) score = 999999UL; for (i = 5, c = 0; i != 255; i--) { for (d = 0; n > 99; n -= 100) d += 10; while (n > 9) { n -= 10; d++; } c += sc_[i]+n; n = d; if (c > 9) { sc_[i] = c-10; c = 1; } else { sc_[i] = c; c = 0; } } if (c) memset(sc_, 9, 6); hud_new = 1; }
 void score_set(u32 v) BANKED { u8 i; score = v; owe = 0; for (i = 5; i != 255; i--) { sc_[i] = (u8)(v%10); v /= 10; } }
 /* worked out over two frames, the top row and then the bottom row
    face | health  | weapon, heat

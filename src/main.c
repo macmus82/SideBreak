@@ -235,8 +235,9 @@ void lcd_isr(void) __naked NONBANKED {
 #define LC_GAME 0xE7                                      /* window map at 9C00, tiles at 8800, tall sprites */
 #define LC_BAR 0xF5                                       /* tiles at 8000, no sprites */
 void ly_first(void) NONBANKED { ly_n = ly_new == 0xD0 ? 0xE8 : 0xD0; }
-void ly_add(u8 line, u8 sx, u8 sy) NONBANKED { u8 *p = (u8 *)(0xC200 | ly_n); if (ly_n != 0xD0 && ly_n != 0xE8) p[-1] = line-1; *p++ = sx; *p++ = sy; *p++ = LC_GAME; *p = 255; ly_n += 4; }
-void ly_last(void) NONBANKED { u8 b; if (wy < 144) { ly_add(wy, 0, 0); ((u8 *)(0xC200 | ly_n))[-2] = LC_BAR; } b = ly_new == 0xD0 ? 0xE8 : 0xD0; ly_new = b; }
+u8 ly_x;                                                  /* 8: the lines take the second map (the giants' floors, the tide) */
+void ly_add(u8 line, u8 sx, u8 sy) NONBANKED { u8 *p = (u8 *)(0xC200 | ly_n); if (ly_n != 0xD0 && ly_n != 0xE8) p[-1] = line-1; *p++ = sx; *p++ = sy; *p++ = LC_GAME | ly_x; *p = 255; ly_n += 4; }
+void ly_last(void) NONBANKED { u8 b; ly_x = 0; if (wy < 144) { ly_add(wy, 0, 0); ((u8 *)(0xC200 | ly_n))[-2] = LC_BAR; } b = ly_new == 0xD0 ? 0xE8 : 0xD0; ly_new = b; }
 
 /* ---------------------------------------------------------------- lists for the blank */
 void vq(u8 bank, u16 src, u16 dst, u8 n) NONBANKED {
@@ -459,7 +460,8 @@ u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
   else { const u8 *q = fx_look+(k << 1)+k; f->p = *q++; f->q = *q++; f->m = *q; if (k == X_GORE) f->q = a; }
   return i;
 }
-void gain(u8 n) NONBANKED { if (charge == CH_FULL) return; if (n >= CH_FULL-charge) { charge = CH_FULL; sfx(S_FULL); say(Y_FULL, 150); } else charge += n; }
+u8 leech;                                              /* kills until somebody feels better */
+void gain(u8 n) NONBANKED { if (charge == CH_FULL) return; n += (n >> 1)*boon[BN_SKY]; if (n >= CH_FULL-charge) { charge = CH_FULL; sfx(S_FULL); say(Y_FULL, 150); } else charge += n; }
 void fx_clear(void) NONBANKED { memset(fx, 0, sizeof(effect)*NF); big_n = 0; }
 u8 cells[40];                                         /* pieces of video memory for aliens, big blasts and weapons on the ground */
 u8 cell_get(u8 n) NONBANKED { u8 i, k = 0; for (i = 0; i != N_CELLS; i++) { k = cells[i] ? 0 : k+1; if (k == n) { k = i+1-n; while (n) { cells[i] = 1; i--; n--; } return k; } } return 255; }

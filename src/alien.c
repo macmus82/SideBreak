@@ -4,7 +4,7 @@
 #include "ui.h"
 /* What the aliens do, and what is done to them; what lies about. */
 u8 en_n, apal[3], it_n; item it[NP]; u16 cores, owned, kills; u32 score; u8 marks[N_WPN], logs, diff, hard;
-extern u8 depth;                                             /* how far the endless run has gone */
+extern u8 leech;
 static alien __at(0xC440) E; static u8 ei, x, y, s, px, py, pd, right, died; static soldier *prey;         /* the alien being moved, where it is (s: on the screen), and its prey */
 #define e (&E)
 typedef struct { u8 hp, r, h, sp, flags, dmg, pal, pt; } kind_t;
@@ -73,12 +73,13 @@ FN void die(u8 i, u8 ang) {
   else { fx_new(X_GORE, bx, by, 13, a->pal); fx_new(X_GORE, bx+(SX(ang) >> 3), by-4, 9, a->pal); if (big) { fx_new(X_GORE, bx-9, by+5, 14, a->pal); fx_new(X_GORE, bx+9, by-5, 16, a->pal); quake(5); } sfx(big ? S_BIGGORE : S_GORE); }
   if (a->cold > 90) { bullet *b = bu; sfx(S_SHATTER); for (n = 0, r = 0; n != NB && r < 6; n++, b++) if (!b->k) { b->k = B_SHARD; b->x = (u16)bx << 8; b->y = (u16)by << 8; b->vx = SX(r*11+5); b->vy = SY(r*11+5); b->t = 14; b->dmg = 14; b->own = lead; b->hits = 1; b->last = i; b->a = r*11+5; b->tile = T_SHARD; b->at = 4; b->ev = 0; r++; } }
   if (combo < 99) combo++; if (combo > top_combo) top_combo = combo; if (!(combo % 10)) { item_new(I_CORE, bx, by, 0); gain(20); } combo_t = 160; gain(4); gold(bx, by, 30); kills++; hud_new = 1; points(kd[k-1].pt);
+  if (boon[BN_LEECH] && ++leech >= 44-(boon[BN_LEECH] << 3)) { soldier *m = pl+lead; leech = 0; if (m->hp && m->hp < m->hpmax) { m->hp++; sfx(S_PICK); fx_new(X_RING, PXH(m), PYH(m)-12, 12, 0); } }
   r = a->d; n = i == capt; alien_gone(i); if (n) { captain_dead(bx, by); return; }
   switch (k) {
     case K_SAPPER: later(bx, by, 0); return; case K_PUFFER: later(bx, by, 1); break; case K_HUSK: if (rnd() < 60) alien_new(K_MITE, bx, by+13, 0); break;
     case K_CAPSULE: if (r == 8) item_new(I_HEART, bx, by, 0); else if (r == 9) item_new(I_CORES, bx, by, 0); else item_new(I_GUN, bx, by, r); return;
   }
-  r = rnd(); if (r < 9+(big ? 40 : 0)) item_new(I_MED, bx, by, 0); else if (r < 52+(big ? 90 : 0)) item_new(I_CORE, bx, by, 0);
+  r = rnd(); n = boon[BN_FIND]; if (big) { n += 4; } if (r < 9+n*8) item_new(I_MED, bx, by, 0); else if (r < 52+n*26) item_new(I_CORE, bx, by, 0);
 }
 void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED {
   alien *a = en+i; u16 d; if (!a->kind || (a->flags & F_GHOST)) return;
@@ -123,7 +124,7 @@ FN void lob(u8 ox, u8 oy, u8 tx, u8 T) {                     /* thrown so that i
 static u8 look;                                              /* which picture: W_, or the step */
 FN void think(void) {
   u8 k = e->kind, sp = kd[k-1].sp, t, i, a; const u8 *g = kg+(u16)k*8;
-  if (e->t) e->t--; t = e->t; look = 255; if (e->st == 250) { if (ei == capt || (k != K_EEL && k != K_BORER)) face(); if (s < 158 || s > 200) { e->st = 0; e->t = 20+(e->b & 31); } }
+  if (e->t) e->t--; t = e->t; look = 255; if (e->st == 250) { if (ei == capt || (k != K_EEL && k != K_BORER)) face(); if (up_ ? SCRY(y) < 132 : s < 158 || s > 200) { e->st = 0; e->t = 20+(e->b & 31); } }
   switch (k) {
     case K_MITE: if (!((tick+e->b) & 31)) face(); go(sp+(e->b & 3)); if (e->wall || edge() || (pd < 34 && !((tick+e->b) & 63))) hop(42); break;
     case K_HOUND:

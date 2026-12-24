@@ -1,6 +1,7 @@
 #pragma bank 4
 #include "sb.h"
 #include "snd.h"
+#include "ui.h"
 /* The weapons, and everything the soldiers have in the air. */
 typedef struct { u8 dmg, cool, heat, v, life, n, arc, k; } gun_t;                        /* damage, steps between shots, heat, speed, how long it flies, shots at once, how wide they lie */
 static const gun_t gt[N_WPN] = {
@@ -28,11 +29,11 @@ FN void arc_(soldier *m, u8 a, u8 dmg) {
     done[j] = 1; x = ex[j]; y = ey[j]; alien_hit(j, dmg, c, H_ZAP); r = 52;
   }
 }
-FN void fire(soldier *m, u8 own) {
+FN void gun_fire(soldier *m, u8 own) {
   const gun_t *g = gt+m->wpn; u8 a = aim_a[m->dir][m->aim], n = g->n, i, dmg = g->dmg, s; bullet *b;
-  if (m->mk) dmg += dmg >> 2; if (m->mk > 1) dmg += g->dmg >> 1; if (m->hot) dmg += dmg >> 1; muzzle(m); m->kick = 2; m->fire = 0;
+  if (m->mk) dmg += dmg >> 2; if (m->mk > 1) dmg += g->dmg >> 1; if (m->hot) dmg += dmg >> 1; if (boon[BN_DMG]) dmg += (u8)((dmg+3) >> 2)*boon[BN_DMG]; if (boon[BN_LAST] && m->hp == 1) dmg <<= 1; muzzle(m); m->kick = 2; m->fire = 0;
   if (cell(mx_, my_) & C_WALL) { mx_ = PXH(m); }
-  m->cool = m->hot ? g->cool-(g->cool >> 2) : g->cool; i = g->heat-(m->mk << 1); if (m->hot) i >>= 1; m->heat = m->heat > 255-i ? 255 : m->heat+i;
+  m->cool = m->hot ? g->cool-(g->cool >> 2) : g->cool; i = g->heat-(m->mk << 1); for (s = boon[BN_COOL]; s; s--) i -= i >> 2; if (m->hot) i >>= 1; if (!i) i = 1; m->heat = m->heat > 255-i ? 255 : m->heat+i;
   sfx(m->hot && m->wpn == W_RIFLE ? S_RIFLE2 : g_snd[m->wpn]);
   if (m->wpn == W_ARC) { arc_(m, a, dmg); goto hot; }
   if (m->wpn == W_BREACH || m->wpn == W_SWARM) n += m->mk;
@@ -53,18 +54,18 @@ hot:
   if (m->heat > 244) { m->jam = RL_JAM; m->rl = 0; m->trig = 0; sfx(S_JAM); hud_new = 1; if (hud_help & 1) { hud_help &= 254; say(Y_RELOAD, 160); } }
 }
 void shoot_gun(soldier *m, u8 own) BANKED {
-  u8 h = hit[m->in] & J_B, k;
+  u8 h = hit[m->in] & J_B, k, s;
   if (m->cool) m->cool--; if (m->hot) m->hot--;
   if (m->jam) {                                              /* too hot: it cools by itself, or at once when B comes at the mark */
     m->trig = 0;
     if (h && !(m->rl & 128) && m->rl > 3) {
-      k = m->rl < RL_LAG ? 0 : (m->rl-RL_LAG) >> 1; k = k-(rl_at[m->wpn] << 3)+1;
-      if (k < 11) { m->jam = 0; m->heat = 0; m->hot = 255; sfx(S_PERFECT); say(Y_PERFECT, 60); fx_new(X_RING, PXH(m), PYH(m)-14, 10, 0); gain(8); return; }
+      k = m->rl < RL_LAG ? 0 : (m->rl-RL_LAG) >> 1; s = boon[BN_MARK] << 1; k = k-(rl_at[m->wpn] << 3)+1+s;
+      if (k < (u8)(11+s+s)) { m->jam = 0; m->heat = 0; m->hot = 255; sfx(S_PERFECT); say(Y_PERFECT, 60); fx_new(X_RING, PXH(m), PYH(m)-14, 10, 0); gain(8); return; }
       m->rl |= 128; m->jam += 20; sfx(S_FUMBLE);
     }
     if ((m->rl & 127) < 126) m->rl++; if (!--m->jam) { m->heat = 0; sfx(S_LOADED); } return;
   }
-  if (m->trig && !m->cool) fire(m, own);
+  if (m->trig && !m->cool) gun_fire(m, own);
   else if (!m->trig && m->heat) { m->heat = m->heat > 3 ? m->heat-3 : 0; }
 }
 
@@ -93,7 +94,7 @@ FN u8 spec_b(bullet *b, u8 i) {
   }
   return 0;
 }
-FN void one(bullet *b, u8 i) {                             /* something special, or something happened to it */
+FN void bul_one(bullet *b, u8 i) {                             /* something special, or something happened to it */
   u8 j, bx, by, how, ev;
   if (b->k > B_FROST) { bu_sp = 1; if (spec_b(b, i)) return; }
   ev = b->ev; if (!ev) { if (b->k == B_SAW && !(b->t & 7)) b->last = 255; return; }
@@ -116,5 +117,5 @@ FN void one(bullet *b, u8 i) {                             /* something special,
 void bullets_step(void) BANKED {
   u8 l = 0, k; const u8 *q = (const u8 *)bu;                  /* bu lies at the start of a page, 16 bytes each */
   bullets_fly(); if (!bu_ev && !bu_sp) return; bu_sp = 0;
-  do { k = q[l]; if (k && (k > B_FROST || q[(u8)(l | 15)])) one(bu+(l >> 4), l >> 4); l += 16; } while (l);
+  do { k = q[l]; if (k && (k > B_FROST || q[(u8)(l | 15)])) bul_one(bu+(l >> 4), l >> 4); l += 16; } while (l);
 }

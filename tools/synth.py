@@ -71,6 +71,37 @@ def bell(m, s): n = int(s*SR); t = np.arange(n)/SR; f = hz(m); return fade(np.si
 def drone(m, s): n = int(s*SR); t = np.arange(n)/SR; x = saw(hz(m), n)+saw(hz(m)*1.004, n, .5)+saw(hz(m+7)*.998, n, .2); w = .5+.5*np.sin(2*np.pi*t/s); return lp(x, 260)*.7+lp(x, 1300)*.35*w
 def riser(s): n = int(s*SR); t = np.arange(n)/SR; k = t/s; return fade(np.tanh(1.5*(bp(noise(n), 500, 3500)*k**2+.4*saw(80*2**(3*k), n)*k**2)), .01, .01)
 
+# ------------------------------------------------------------ more of them, for SIDEBREAK (added; what is above stays as it is)
+def logd(f): t = T(.2); return fade(np.tanh(1.7*sin(f*(1+.35*decay(t, 70)), len(t))*decay(t, 17)+.55*sin(f*2.71, len(t))*decay(t, 42))+.3*bp(noise(len(t)), 900, 3000)*decay(t, 220), .0005)      # hollow wood
+def rim(): t = T(.07); return fade(.8*sin(1730, len(t))*decay(t, 85)+.6*sin(905, len(t))*decay(t, 60)+.5*noise(len(t))*decay(t, 400), .0005)
+def gated(): t = T(.24); n = len(t); g = np.where(t < .15, 1., decay(np.maximum(t-.15, 0), 70)); return fade(.8*np.tanh(2*sin(168+130*decay(t, 55), n)*decay(t, 20))+.85*bp(noise(n), 600, 3800)*g*decay(t, 4), .0005)
+def dkick(): t = T(.12); f = 52+190*decay(t, 48)+260*decay(t, 260); return fade(np.tanh(3*sin(f, len(t))*decay(t, 19))+.5*hp(noise(len(t)), 1200)*decay(t, 330), .0005)                # short and hard, for fast songs
+def sheet(): t = T(.26); n = len(t); return fade(.7*sin(150+80*decay(t, 60), n)*decay(t, 26)+sum(a*sin(f, n)*decay(t, k) for f, a, k in ((523, .3, 15), (911, .35, 17), (1427, .3, 20), (2203, .25, 24), (3051, .2, 28)))+.7*bp(noise(n), 1200, 3800)*decay(t, 21), .0005)
+def clack():
+    """a pair of wheels over a joint of the rails"""
+    t = T(.13); n = len(t); hit = lambda d, f: np.where(t > d, (.8*bp(noise(n), 700, 2800)+.6*sin(f, n)+.4*sin(f*2.31, n))*decay(np.maximum(t-d, 0), 60), 0); return fade(hit(0, 610)+.8*hit(.05, 520), .0005)
+def lub(): t = T(.2); f = 44+60*decay(t, 30); return fade(np.tanh(2.4*sin(f, len(t))*decay(t, 13))+.35*sin(2*f, len(t))*decay(t, 22), .002, .03)                                       # a heart, from inside
+def tink(): t = T(.16); return fade(sum(a*sin(f, len(t))*decay(t, k) for f, a, k in ((2637, .5, 26), (3322, .4, 34), (1568, .2, 40))), .0005)                                         # ice
+def wet(): t = T(.15); f = 120+430*(t/.15)**1.6; return fade(.9*sin(f, len(t))*decay(t, 13)+.5*lp(noise(len(t)), 900)*decay(t, 50), .001)                                              # something swallows
+DRUM.update({'l': (lambda: logd(165), .95), 'j': (lambda: logd(247), .85), 'i': (lambda: logd(330), .75), 'r': (rim, .6), 'g': (gated, 1.), 'd': (dkick, 1.), 'q': (sheet, .9), 'y': (clack, .7), 'e': (lub, 1.), 'f': (tink, .5), 'w': (wet, .7)})
+def b_pick(m, s): n = int(s*SR); t = np.arange(n)/SR; f = hz(m); x = .8*sin(f, n)+sweep(.7*saw(f, n)+.35*sq(2*f, n, .3), 3400, 700, 20); return fade(np.tanh(1.7*x)*(.55+.45*decay(t, 5)), .001, .01)     # a plectrum
+def b_oct(m, s): n = int(s*SR); f = hz(m); x = saw(f, n)*.6+.5*sq(2*f, n, .25)+.35*saw(4.01*f, n, .2); return fade(np.tanh(1.9*sweep(x, 3600, 900, 12)), .001, .01)
+def b_warm(m, s): n = int(s*SR); t = np.arange(n)/SR; f = hz(m); return fade(np.tanh(1.1*sin(f, n)+(.8+.4*decay(t, 14))*sin(2*f, n)+(.35+.4*decay(t, 9))*sin(3*f, n)+.25*sin(4*f, n)+.4*decay(t, 25)*sin(7*f, n))*(.6+.4*decay(t, 4)), .002, .02)
+def b_growl(m, s):
+    """a throat: the vowel moves while the note lasts"""
+    n = int(s*SR); f = hz(m); t = np.arange(n)/SR; x = saw(f*(1+.004*np.sin(2*np.pi*11*t)), n)+.7*saw(f*.5, n, .3); u, a = res(x, 330, 90), res(x, 820, 120); w = .5-.5*np.cos(2*np.pi*np.minimum(1, t/max(s*.8, .12)))
+    y = lp(x, 260)*.5+u/(np.abs(u).max()+1e-9)*(1-w)+a/(np.abs(a).max()+1e-9)*w; return fade(np.tanh(1.8*y), .003, .02)
+def mar(m, s): t = T(.3); f = hz(m); return fade(sin(f, len(t))*decay(t, 11)+.35*sin(3.93*f, len(t))*decay(t, 34)+.12*noise(len(t))*decay(t, 300), .0005)                                # wooden bars
+def brass(m, s): n = int(s*SR); t = np.arange(n)/SR; f = hz(m); x = saw(f*.997, n)+saw(f*1.004, n, .4); k = np.minimum(1, t/.05)*(.7+.3*decay(t, 3)); return fade(np.tanh(1.3*(lp(x, 700)+.9*bp(x, 700, 2600)*k))*np.minimum(1, t/.02), .004, .03)
+def wire(m, s): n = int(s*SR); f = hz(m)*(1+.006*np.sin(2*np.pi*5.5*np.arange(n)/SR)*np.minimum(1, np.arange(n)/(.3*SR))); y = np.tanh(7*hp(saw(f, n)+.7*saw(f*1.004, n, .4), 150)); return fade(lp(hp(y, 200), 2800, 3)*.8, .002, .015)      # one string of the guitar
+def horn(m, s):
+    """a locomotive: five pipes that don't quite agree"""
+    n = int(s*SR); t = np.arange(n)/SR; k = np.minimum(1, t/.07); x = sum(saw(hz(m+d)*(.985+.015*k)*c, n, .17*i) for i, (d, c) in enumerate(((0, 1), (3, 1.004), (7, .997), (10, 1.003), (12, .999)))); return fade(lp(np.tanh(.7*x), 2100)*k, .01, .08)
+def alarm(m, s): n = int(s*SR); t = np.arange(n)/SR; f = hz(m)*(1+.02*np.minimum(1, t/.08)); return fade(bp(sq(f, n, .35), 350, 2600), .004, .02)
+def ice(m, s): t = T(max(.5, min(s, 1.6))); f = hz(m); return fade(sin(f, len(t))*decay(t, 3.4)+.5*sin(2.756*f, len(t))*decay(t, 6)+.25*sin(5.404*f, len(t))*decay(t, 11), .001, .05)
+def gust(m, s): n = int(s*SR); k = np.arange(n)/n; return fade(bp(noise(n), 500, 2400)*np.sin(np.pi*k)**2, .02, .05)
+def swell(m, s): return riser(s)
+
 # ------------------------------------------------------------ to 16 steps
 def squeeze(x, loud=1.):
     """brings a mix close to full scale; peaks are bent, not cut"""

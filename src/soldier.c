@@ -32,18 +32,18 @@ FN void move_y(void) {
   if (m->vy < 0) { if (cell(x-2, y-21) & C_WALL || cell(x+2, y-21) & C_WALL) { m->vy = 0; return; } m->y = ny; m->gnd = 0; return; }
   c = cell(x-3, y) | cell(x+3, y);
   if ((c & C_WALL) || ((c & C_LEDGE) && !m->drop && (u8)(y-y0) >= (y & 7))) {
-    m->y = (u16)(y & 0xF8) << 8; m->ground = c; if (!m->gnd && m->vy > 0x200) { m->an = 0; fx_new(X_DUST, x, y-3, 7, 0); } m->vy = 0; m->gnd = 1; m->air = 1; if (m->act == A_RUN && !(tick & 7) && (cell(x-9, y) & cell(x+9, y) & C_WALL)) safe_x[me_] = x; return;
+    m->y = (u16)(y & 0xF8) << 8; m->ground = c; if (!m->gnd && m->vy > 0x200) { m->an = 0; fx_new(X_DUST, x, y-3, 7, 0); } m->vy = 0; m->gnd = 1; m->air = 1+boon[BN_AIR]; if (m->act == A_RUN && !(tick & 7) && (cell(x-9, y) & cell(x+9, y) & C_WALL)) safe_x[me_] = x; return;
   }
   m->y = ny; m->gnd = 0;
 }
 FN void gravity(void) { if (m->vy < FALL_MAX) m->vy += m->vy < 0 && (p & J_A) ? GRAV_UP : GRAV; if (m->vy > FALL_MAX) m->vy = FALL_MAX; if (m->vy < -0x180 && !(p & J_A) && !m->brk) m->vy += 0x60; }
 FN void toward(i16 v, u8 by) { i16 d = v-m->vx; if (d > (i16)by) m->vx += by; else if (d < -(i16)by) m->vx -= by; else m->vx = v; }
 /* what is underfoot when somebody comes down from above at column x: 255 nothing */
-FN u8 footing(u8 x) { u8 y; for (y = 40; y < 126; y += 8) if ((cell(x-3, y) & cell(x+3, y)) & (C_WALL | C_LEDGE)) return y; return 255; }
+FN u8 footing(u8 x) { u8 y = 40, n; if (up_) y += camy & 0xF8; for (n = 0; n != 11 && !(up_ && SCRY(y) > tide); n++, y += 8) if ((cell(x-3, y) & cell(x+3, y)) & (C_WALL | C_LEDGE)) return y; return 255; }
 FN void drop_in(void) {                                      /* back onto the screen, from above, where there is ground */
   u8 x = safe_x[me_], i; if (SCRX(x) < 20 || SCRX(x) > 150) x = camx+24;
-  for (i = 0; i != 18; i++, x += 8) if (footing(x) != 255 && SCRX(x) < 150) break;
-  m->x = (u16)x << 8; m->y = up_ ? (u16)(u8)(camy+8) << 8 : 0x0400; m->vx = 0; m->vy = 0x80; m->inv = 100; m->act = A_RUN; m->air = 1; m->gnd = 0; m->drop = 0;
+  for (i = 0; i != 18; i++, x += 8) { if (SCRX(x) >= 150) x = camx+20; if (footing(x) != 255 && !(up_ && ((cell(x-3, camy+8) | cell(x+3, camy+8)) & C_WALL))) break; }
+  m->x = (u16)x << 8; m->y = up_ ? (u16)(u8)(camy+8) << 8 : 0x0400; m->vx = 0; m->vy = 0x80; m->inv = 100; m->act = A_RUN; m->air = 1; m->gnd = 0; m->drop = 0; m->brk = 0;
 }
 
 /* ---------------------------------------------------------------- hurt */
@@ -87,7 +87,7 @@ FN void aim(void) {
 }
 FN void jump(void) { m->vy = JUMP_V; m->gnd = 0; m->coy = m->jb = 0; m->act = A_RUN; m->brk = 0; m->an = 0; m->ground = 0; sfx(S_JUMP); }
 
-FN void one(void) {
+FN void man_one(void) {
   u8 x, y, c, fr; i16 v;
   if (m->inv) m->inv--; if (m->swap) m->swap--; if (m->fire < 250) m->fire++; if (m->drop) m->drop--; if (m->jb) m->jb--; if (m->t < 255) m->t++; m->an++; if (m->kick) m->kick--;
   p = pad[m->in]; h = hit[m->in]; if (gst == G_WIN) p = h = 0; if (h & J_A) m->jb = 7;
@@ -111,14 +111,14 @@ FN void one(void) {
   if (m->gnd) {
     fr = m->ground & C_ICE; toward(v, fr ? 9 : 0x48);
     if ((p & J_DOWN) && !c && m->sel < 14) { m->act = A_PRONE; m->vx = 0; m->aim = 0; }
-    if (m->jb && (p & J_DOWN)) { m->jb = 0; if ((m->ground & (C_WALL | C_LEDGE)) == C_LEDGE) { m->drop = 9; m->gnd = 0; m->coy = 0; m->act = A_RUN; } else { m->act = A_SLIDE; m->t = 0; if (m->inv < 16) m->inv = 16; if (c) m->dir = c == J_LEFT; sfx(S_PHASE); } }
+    if (m->jb && (p & J_DOWN)) { m->jb = 0; if ((m->ground & (C_WALL | C_LEDGE)) == C_LEDGE) { m->drop = 9; m->gnd = 0; m->coy = 0; m->act = A_RUN; } else { m->act = A_SLIDE; m->t = 0; if (m->inv < 16) m->inv = 16+(boon[BN_SAFE] << 3); if (c) m->dir = c == J_LEFT; sfx(S_PHASE); } }
   } else toward(v, 0x20);
   if (m->jb && m->coy && m->act <= A_PRONE) jump();
   else if ((h & J_A) && !m->gnd && !m->coy && m->air) {        /* once in the air: Rusk rams or slams, Vey phases */
-    m->air = 0; m->jb = 0; m->t = 0;
+    m->air--; m->jb = 0; m->t = 0;
     if (me_ == RUSK) { if ((p & J_DOWN) && !c) { m->act = A_SLAM; m->inv = 20; sfx(S_CHARGE); } else { m->act = A_DASH; m->inv = 18; m->vx = m->dir ? -0x340 : 0x340; m->vy = 0; sfx(S_CHARGE); } }
     else { u8 k = (p & J_UP) ? c ? 1 : 2 : (p & J_DOWN) ? c ? 3 : 4 : 0; static const i16 dx[5] = { 0x420, 0x2F0, 0, 0x2F0, 0 }, dy[5] = { 0, -0x2F0, -0x3E0, 0x2F0, 0x420 }; m->act = A_DASH; m->inv = 16; m->vx = m->dir ? -dx[k] : dx[k]; m->vy = dy[k]; sfx(S_PHASE); if (near_t > 44) { slow_t = 24; gain(8); } }
-    return;
+    m->inv += boon[BN_SAFE] << 3; return;
   }
   gravity(); move_x(); move_y();
   /* hands */
@@ -128,6 +128,7 @@ FN void one(void) {
 places:
   x = PXH(m); y = PYH(m);
   if (SCRX(x) < 8 || SCRX(x) > 224) { m->x = (u16)(u8)(camx+8) << 8; if (cell(camx+11, y-9) & C_WALL) { m->inv = 0; soldier_hurt(me_, 1, 0); drop_in(); } }      /* the screen pushes */
+  if (tide != 255 && up_ && SCRY(y) > (u8)(tide+4) && SCRY(y) < 210) { fx_new(X_SMOKE, x, y-6, 14, 0); bottom(); return; }
   if (!up_ && y > 150 && y < 210) { bottom(); return; }
   if (up_ && SCRY(y) > 150 && SCRY(y) < 210) { bottom(); return; }
   if (cell(x, y-2) & C_BAD) { fx_new(X_SMOKE, x, y-6, 14, 0); fx_new(X_SPARK, x, y-10, 8, 0); bottom(); return; }
@@ -136,7 +137,7 @@ places:
 void soldiers_step(void) BANKED {
   u8 i; soldier *q;
   if (combo_t && !--combo_t) { combo = 0; hud_new = 1; }
-  for (i = 0; i != 2; i++) { m = pl+i; me_ = i; if (m->act != A_OUT) one(); else if (m->t < 255) m->t++; }
+  for (i = 0; i != 2; i++) { m = pl+i; me_ = i; if (m->act != A_OUT) man_one(); else if (m->t < 255) m->t++; }
   if (!co) {                                                 /* the one who waits gets a little better; the one who falls is relieved */
     q = pl+(cur ^ 1); if (q->hp && q->hp < q->hpmax && !(tick & 7) && ++q->rest > 180) { q->rest = 0; q->hp++; hud_new = 1; }
     m = pl+cur; me_ = cur;
