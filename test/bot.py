@@ -6,7 +6,6 @@ from gb import *
 KP = 200
 # what one can do for the next moments: direction, jump (frames A is held), prone, slide
 MOVES = np.array([(0, 0, 0, 0), (1, 0, 0, 0), (-1, 0, 0, 0), (0, 14, 0, 0), (1, 14, 0, 0), (-1, 14, 0, 0), (1, 3, 0, 0), (-1, 3, 0, 0), (0, 0, 1, 0), (1, 0, 0, 1), (-1, 0, 0, 1)], np.int64)
-RL = (2, 1, 2, 3, 3, 2, 1, 2)
 
 
 @njit(cache=True)
@@ -131,7 +130,7 @@ class Bot:
     def __init__(s, g, skill=0): s.g = g; s.skill = skill; s.a = 0; s.t = 0; s.plan = 0; s.keys = set(); s.hist = []; s.last = 0; s.stuck = 0; s.px = 0; s.tap = 0; s.side = 1; s.way = None; s.wt = 0; s.lastcam = 0; s.still = 0; s.routes = 0; s.wait = 0; s.hadb = False
     def ram(s, a, n): return np.ctypeslib.as_array(s.g.ram, (0x2000,))[a-0xC000:a-0xC000+n].copy()
     def see(s):
-        g = s.g; cx, cy = g.get('camx'), g.get('camy'); rel = lambda v, c: ((v-c) & 255)-(256 if ((v-c) & 255) > 215 else 0); cur = g.get('cur'); me = {f: g.get('pl', cur, f) for f in 'x y vy act gnd wpn heat jam rl air hp inv dir sel'.split()}
+        g = s.g; cx, cy = g.get('camx'), g.get('camy'); rel = lambda v, c: ((v-c) & 255)-(256 if ((v-c) & 255) > 215 else 0); cur = g.get('cur'); me = {f: g.get('pl', cur, f) for f in 'x y vy act gnd wpn air hp inv dir sel'.split()}
         s.me = me; s.cur = cur; s.cx, s.cy = cx, cy; s.x = rel(me['x'] >> 8, cx); s.y = rel(me['y'] >> 8, cy) if (me['y'] >> 8) else 0; s.gst = g.get('gst'); s.up = g.get('up_'); s.cm = s.ram(0xD000, 1024); s.boss = g.get('bo_on')
         S = []
         q = s.ram(0xC480, 256).reshape(32, 8)
@@ -195,10 +194,7 @@ class Bot:
         if s.a: k.add('a')
         if 'd' in k and 'a' in k and not sl: k.discard('d')
         s.last = 'a' in k
-        if me['jam']:
-            q = ((me['rl'] & 127)-8 >> 1)-(RL[me['wpn']] << 3)+1
-            if not me['rl'] & 128 and 4 <= q <= 6 and me['rl'] > 8: k.add('b')
-        elif fire or (goal == 1 and s.t % 40 < 20): k.add('b')
+        if fire or (goal == 1 and s.t % 40 < 20): k.add('b')
         if g.get('charge') == 240 and len(E) and (len(E) > 3 or s.boss or me['hp'] < 3): s.tap = 6
         if s.tap: s.tap -= 1; k |= {'e'} if s.tap > 2 else set()
         elif me['hp'] == 1 and g.get('pl', s.cur ^ 1, 'hp') > 2 and not g.get('pl', s.cur, 'swap') and me['sel'] == 0 and g.get('charge') < 240: s.tap = 6
@@ -209,7 +205,7 @@ class Bot:
         g = s.g; q = (g.get('kills'), g.get('kills', 1), s.gst)
         if q != getattr(s, 'last_k', None) or s.gst not in (1, 2): s.last_k = q; s.quiet = 0; return None
         s.quiet += 1
-        if s.quiet < 480 or s.quiet % 400 > 300 or not len(s.E) or s.me['act'] > 1 or s.me['jam'] or s.me['hp'] < 2: return None
+        if s.quiet < 480 or s.quiet % 400 > 300 or not len(s.E) or s.me['act'] > 1 or s.me['hp'] < 2: return None
         i = int(np.abs(s.E[:, 0]-s.x).argmin()); dx = s.E[i, 0]-s.x; dy = s.E[i, 1]-(s.y-8); side = {'r' if dx > 0 else 'l'}; k = s.quiet % 60; s.last = False
         if dy > 14 and s.me['gnd'] and k < 4: s.last = True; return {'d', 'a'} if k > 1 else {'d'}
         if abs(dx) > 34: s.last = k in range(30, 42); return side | {'b'} | ({'a'} if s.last else set())
@@ -222,7 +218,7 @@ class Bot:
         rv = 0x138 if s.cur == 0 else 0x160
         if s.gst == 7 and not s.up and s.x > 118 and me['act'] < 2: s.way = None; s.last = s.t % 40 < 12; return {'r', 'b'} | ({'a'} if s.last else set())
         if s.way is None:
-            if s.gst not in (0, 7) or s.boss or not me['gnd'] or me['act'] > 1 or me['jam'] or s.still < (50 if s.up else 110) or s.still % 700 > 600: return None
+            if s.gst not in (0, 7) or s.boss or not me['gnd'] or me['act'] > 1 or s.still < (50 if s.up else 110) or s.still % 700 > 600: return None
             tide = min(148, g.get('tide')-2) if s.up else 146; n, b = route(s.cm, s.cx, s.cy, s.x, s.y, rv, tide, bool(s.up), s.cur == 1)
             if n < 0: return None
             s.way = WAYS[n]; s.wt = 0; s.routes += 1

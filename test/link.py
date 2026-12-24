@@ -36,7 +36,7 @@ if 'swap' in opt: tap('r', '')
 pair(); tap('a', '', 60)
 F = {n: fields(t) for n, t in (('pl', 'soldier'), ('en', 'alien'), ('bu', 'bullet'), ('it', 'item'))}; NUM = dict(pl=2, en=12, bu=val('nb', 16), it=6)
 VIS = dict(en=('shown', 'an', 'at', 'tile', 'pal', 'flash'), bu=('tile', 'at'), pl=(), it=('sent',))
-SINGLE = [('rs', 2), ('cores', 2), ('marks', 8), ('secs', 2), ('owned', 2), ('logs', 1), ('kills', 2), ('en_n', 1), ('bo_hp', 2), ('gst', 1), ('combo', 1), ('stage', 1), ('depth', 1), ('cam', 2), ('tide', 1), ('slow_t', 1), ('stop_t', 1), ('ex', 16), ('ey', 16), ('er', 16), ('sh', 256), ('cm', 1024), ('charge', 1), ('sky_t', 1), ('capt', 1), ('gold_n', 1), ('boon', 10), ('hurts', 1), ('fever', 1), ('combo_t', 1), ('rips', 1), ('parries', 1), ('grazes', 1), ('deal', 1), ('deal_st', 1), ('mk_t', 6), ('mk_x', 6)]
+SINGLE = [('lives', 1), ('rs', 2), ('cores', 2), ('marks', 8), ('secs', 2), ('owned', 2), ('logs', 1), ('kills', 2), ('en_n', 1), ('bo_hp', 2), ('gst', 1), ('combo', 1), ('stage', 1), ('depth', 1), ('cam', 2), ('tide', 1), ('slow_t', 1), ('stop_t', 1), ('ex', 16), ('ey', 16), ('er', 16), ('sh', 256), ('cm', 1024), ('charge', 1), ('sky_t', 1), ('capt', 1), ('gold_n', 1), ('boon', 10), ('hurts', 1), ('fever', 1), ('combo_t', 1), ('rips', 1), ('parries', 1), ('grazes', 1), ('deal', 1), ('deal_st', 1), ('mk_t', 6), ('mk_x', 6)]
 MASK = {n: np.array([not any(o <= k % F[n][1] < o+z for q in VIS[n] for o, z, _ in (F[n][0][q],)) for k in range(F[n][1]*NUM[n])]) for n in F}
 for i, g in enumerate(T): L.m_steps(i, g.m, g.ad('pads'), g.ad('tick')); g.sl = 0; g.tk = None      # the memory of both at the end of every single step
 def state(M):

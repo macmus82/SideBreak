@@ -35,20 +35,21 @@ def count(g):
     return '' if len(own) == len(set(own)) and set(own) == used else f'places: lost {sorted(used-set(own))}, not reserved {sorted(set(own)-used)}, twice {len(own)-len(set(own))}'
 class Eye:
     """watches one console; look() after every picture"""
-    def __init__(s, g): s.g = g; s.past = []; s.figs = 0
+    def __init__(s, g): s.g = g; s.past = []; s.figs = 0; s.glow = [0, 0]
     def look(s, there=True):
         g = s.g; own = [(g.get('en', i, 'cell'), g.get('en', i, 'sz'), g.get('en', i, 'kind')) for i in range(12)]; own = [o for o in own if 0 < o[2] <= len(ART)]; s.past = past = s.past[-9:]+[own]
         if not there: return []
         o = direct(g, 7)[:160]; v = direct(g, 3); wrong = []; z = max([i+4 for i in range(0, 160, 4) if o[i]], default=0); E = [(o[i], o[i+1], o[i+2] & 254, o[i+3]) for i in range(0, z, 4)]
         if any(e[1:] == (0, 0, 0) for e in E): wrong.append('half a sprite')
-        for w in (0, 1):                                     # the soldiers
+        for w in (0, 1):                                     # the soldiers; the barrier makes them glow
             q = [e for e in E if not e[3] & 8 and e[2] >> 4 == w]
             if not q: continue
             s.figs += 1; T = v[w << 8:(w << 8)+32*len(q)]; ok = 0
             if [e[2] for e in q] == [(w << 4)+2*i for i in range(len(q))]:
                 for l in MEN[w].get(T, []):
-                    for m in (1, 2): ok |= len(l) == len(q) and len({((e[0]-p[0]) & 255, (e[1]-p[m]) & 255) for e, p in zip(q, l)}) == 1 and all(e[3] == p[3] ^ (0x20 if m == 2 else 0) for e, p in zip(q, l))
+                    for m in (1, 2): ok |= len(l) == len(q) and len({((e[0]-p[0]) & 255, (e[1]-p[m]) & 255) for e, p in zip(q, l)}) == 1 and any(all(e[3] == p[3] ^ (0x20 if m == 2 else 0) ^ x for e, p in zip(q, l)) for x in ((0, 3, 4) if s.glow[w] or g.get('pl', w, 'shield') else (0,)))
             if not ok: wrong.append(f'soldier {w}: {len(q)} pieces')
+        s.glow = [3 if g.get('pl', w, 'shield') else max(0, s.glow[w]-1) for w in (0, 1)]
         used = {}
         for e in E:
             if e[3] & 8 and e[2] < 80: used.setdefault(e[2] >> 1, []).append(e)
@@ -57,8 +58,8 @@ class Eye:
             mine = [x for x in range(c, c+sz) if x in used]
             if not mine: continue
             s_ = KG[kd*8+6] << 5; r = VR(c, sz); u = 0
-            while u < 16 and rom[ART[kd-1]+u*s_:ART[kd-1]+u*s_+(sz << 5)] != r: u += 1
-            if u == 16: continue
+            while u < 24 and rom[ART[kd-1]+u*s_:ART[kd-1]+u*s_+(sz << 5)] != r: u += 1
+            if u == 24: continue
             nc = KG[kd*8+3]; nr = KG[kd*8+4]; pl = set()
             for x in mine:                                   # rows and columns; seen in a mirror when it looks the other way
                 for y, xx, t, at_ in used[x]: j = x-c; i, z = j % nc, j//nc; pl.add(((y-16*z) & 255, (xx-8*(nc-1-i if at_ & 0x20 else i)) & 255))

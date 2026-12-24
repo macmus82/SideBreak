@@ -70,24 +70,23 @@ extern u8 pad[2], pad0[2], hit[2], let[2], lead, co, me, sides; extern u8 lk_on,
 /* ---------------------------------------------------------------- soldiers */
 enum { RUSK, VEY };
 enum { A_RUN, A_PRONE, A_SLIDE, A_CUT, A_DASH, A_SLAM, A_LEAP, A_TAG, A_HURT, A_DOWN, A_OUT, A_COVER };      /* leap: at somebody who staggers; cover: has just been relieved and still shoots for a moment */
-enum { W_RIFLE, W_BREACH, W_DRAGON, W_ARC, W_RAIL, W_SAW, W_SWARM, W_FROST, N_WPN };
+enum { W_RIFLE, W_SPREAD, W_FIRE, W_MACHINE, W_LASER, W_CRUSH, W_HOMING, W_GREN, N_WPN };      /* on the badges: R S F M L C H G */
 typedef struct {
   u16 x, y; i16 vx, vy;                                      /* feet, 8.8; speed in 1/256 of a pixel */
   u8 in, act, t, hp, hpmax, inv;                             /* pad; what they are doing, for how long; health; blinking */
   u8 dir, aim, gnd, coy, jb, an, mark;                       /* looks left; 0 ahead, 1 up and ahead, 2 up, 3 down and ahead, 4 down; on something; just left it; A pressed a moment ago; steps; whom the leap is for */
   u8 air, fire, sel, drop, ground;                           /* air moves left; steps since the last shot; SELECT held; falls through a ledge; what is underfoot */
-  u8 wpn, mk, cool, heat, jam, fresh, kick, rl, hot, trig;   /* the weapon; reload: steps since it began, +128 = fumbled; steps the shots stay strong */
-  u8 rest, shots, swap, miss;                                    /* shots: counts them, for the weapon links */
+  u8 wpn, mk, cool, rapid, beam, shield, kick, ba, hot, trig;    /* the weapon and how good it is; steps to the next shot; rapid fire; pieces of a laser beam still to come and their angle (ba); a barrier, in fours of steps; steps the shots stay strong */
+  u8 rest, shots, swap, miss, t2;                                    /* shots: counts them, for the weapon links */
 } soldier;
-#define RL_JAM 90
-#define RL_LAG 8
-extern const u8 rl_at[]; extern u8 combo, combo_t; extern u8 mlist[2][32]; extern u8 mshown[2];
+extern u8 lives; void one_up(void) BANKED;                    /* how often both may fall and get up again on the spot */
+extern u8 combo, combo_t; extern u8 mlist[2][32]; extern u8 mshown[2];
 extern soldier pl[2]; extern u8 cur;
 #define PXH(m) (((u8 *)&(m)->x)[1])
 #define PYH(m) (((u8 *)&(m)->y)[1])
 u8 chest(soldier *m) BANKED;                                      /* y of the one spot that can be hit */
-#define FEVER 15                                             /* a chain this long sets the guns free until it breaks */
-#define STAGGER 8                                            /* alien.stun above this: it staggers, and can be finished by hand */
+#define FEVER 15                                             /* a chain this long makes the guns faster and stronger until it breaks */
+#define STAGGER 8                                            /* alien.stun above this: it staggers, and can be finished by hand (only the big ones do) */
 extern u8 fever, stag_t, rip_at, hand_, bo_open; void ripped(u8 x, u8 y, u8 big) BANKED; u8 reflect(u8 x, u8 y, u8 own) BANKED; void boss_rip(void) BANKED;
 #define LINK(own) (pl[(own) ^ 1].hp ? pl[(own) ^ 1].wpn : 255)      /* what the partner carries gives something to this soldier's gun */
 /* ---------------------------------------------------------------- contracts and medals: src/deeds.c */
@@ -99,7 +98,7 @@ enum { MD_RIP, MD_BUTCHER, MD_FEVER, MD_CHAIN, MD_PARRY, MD_CLEAN, MD_GIANT, MD_
 typedef struct {                                             /* 32 bytes; src/fast.c knows these places. x, y: feet; speed in sixteenths of a pixel */
   u8 kind, st, t, dir; u16 x, y; i8 vx, vy; i16 hp;
   u8 an, shown, r, flags, at, tile, sz, pal;                 /* at: colours, 0 = not drawn; sz: pieces */
-  u8 flash, stun, burn, cold, wall, a, b, c, gnd, cell, h, d;
+  u8 flash, stun, burn, n, wall, a, b, c, gnd, cell, h, d; /* cell 255: it has no picture yet */
 } alien;
 extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3];
 #define F_PLATE 1                                            /* nothing gets through the front */
@@ -111,10 +110,11 @@ extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3];
 #define F_HID   64
 #define F_FIX   128                                          /* stays where it is */
 #define K_PART 200                                           /* a part of a giant: only a place to hit */
+#define CORPSE 249                                           /* alien.st: a soldier who has been hit flies backwards and is gone a moment later */
 
 /* ---------------------------------------------------------------- shots */
 #define NB 16
-enum { B_NONE, B_TRACE, B_PELLET, B_SHARD, B_FLAME, B_FROST, B_ROCKET, B_SAW, B_PATCH };
+enum { B_NONE, B_TRACE, B_BALL, B_LASER, B_FIRE, B_MINI, B_ROCKET, B_GREN };      /* from B_FIRE on they steer; the grenade alone may leave the screen and come back */
 typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own, hits, a, last, tile, at, ev; } bullet;
 extern bullet __at(0xC600) bu[NB];
 #define NS 32
@@ -122,12 +122,15 @@ enum { SH_NONE, SH_DROP, SH_FALL, SH_BLUE, SH_GOLD };         /* fall: heavy, co
 typedef struct { u8 k, t; i8 vx; u16 x; i8 vy; u16 y; } shot;
 extern shot __at(0xC480) sh[NS]; extern u8 __at(0xC580) box[4]; extern u8 __at(0xC590) shl[NS];
 #define NF 14
-enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_ZAP, X_BOOM, X_DUST };
+enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_POP, X_BOOM, X_DUST };      /* pop: a small burst without a piece of video memory of its own */
 typedef struct { u8 k, x, y, t, a, p, q, m; } effect;
 extern effect __at(0xC300) fx[NF];
 #define NP 6
 enum { I_NONE, I_MED, I_CORE, I_HEART, I_LOG, I_CORES, I_GUN };
 typedef struct { u8 k, x, y, t, a, vy, cell, sent; } item;     /* a: which weapon, or which log. sent: its badge is in video memory */
+#define G_RAPID 9                                            /* badges that are no weapons: faster fire, a barrier, one more life */
+#define G_BARRIER 10
+#define G_ONEUP 11
 extern item it[NP];
 extern u16 cores, owned, kills, secs; extern u32 score; extern u8 logs, marks[N_WPN], diff, hard;
 
@@ -135,14 +138,11 @@ extern u8 wx_dx, wx_dy, wx_t, wx_a, wx_n, weather; void weather_draw(void);
 extern u8 it_n, big_n, bu_sp; void fx_draw(void); void fx_clear(void); u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a);
 void soldiers_init(void) BANKED; void soldiers_step(void) BANKED; void soldier_hurt(u8 i, u8 dmg, u8 right) BANKED; void soldiers_place(u8 x, u8 y) BANKED;
 void bullets_step(void) BANKED; void shoot_gun(soldier *m, u8 i) BANKED; void blast(u8 x, u8 y, u8 r, u8 dmg) BANKED;
-void aliens_step(void) BANKED; void aliens_clear(void) BANKED; u8 alien_new(u8 kind, u8 x, u8 y, u8 arg) BANKED; void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED; void alien_gone(u8 i) BANKED;
+void aliens_step(void) BANKED; void aliens_clear(void) BANKED; u8 alien_new(u8 kind, u8 x, u8 y, u8 arg) BANKED; void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED; void alien_gone(u8 i) BANKED; void troop_think(void) BANKED;
 #define H_FIRE 1
-#define H_COLD 2
-#define H_ZAP  4
 #define H_PUSH 8
 #define H_HAND 16
 #define H_BLAST 32
-#define H_SHATTER 64
 #define H_ALL  128                                           /* plates don't help */
 u8 item_new(u8 k, u8 x, u8 y, u8 a) BANKED; void items_step(void) BANKED;
 /* shots of the aliens, storms, the skyfire: src/storm.c */
@@ -166,5 +166,5 @@ extern u8 mk_n, mk_x[6], mk_y[6], mk_t[6];
 
 void draw(void) BANKED; void boom_reset(void) BANKED; void hud_init(void) BANKED; void hud_step(void) BANKED; void say(u8 n, u8 t) BANKED; void points(u8 n) BANKED;
 void fade_out(void) BANKED; void fade_in(void) BANKED; void play(void) BANKED;
-enum { Y_NONE, Y_STAGE1, Y_STAGE2, Y_STAGE3, Y_STAGE4, Y_STAGE5, Y_STAGE6, Y_STAGE7, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_HOLD, Y_CLEAR, Y_GO, Y_CAPTAIN, Y_CHECK, Y_PATCHED, Y_STRONGER, Y_LOG, Y_CORES, Y_RELOAD, Y_PERFECT, Y_SKYFIRE, Y_FULL, Y_LOST, Y_RUN, Y_G0, Y_G1, Y_G2, Y_G3, Y_G4, Y_G5, Y_G6, Y_G7, Y_H1, Y_H2, Y_H3, Y_H4, Y_H5, Y_H6, Y_H7, Y_H8, Y_H9, Y_H10, Y_TIDE, Y_STORM, Y_RIP = Y_STORM+14, Y_PARRY, Y_FEVER, Y_DEAL, Y_DEALOK, Y_D0, Y_MEDAL = Y_D0+6, Y_M0, Y_H11 = Y_M0+N_MEDAL, Y_H12, Y_H13, Y_H14 };
+enum { Y_NONE, Y_STAGE1, Y_STAGE2, Y_STAGE3, Y_STAGE4, Y_STAGE5, Y_STAGE6, Y_STAGE7, Y_BOSS1, Y_BOSS2, Y_BOSS3, Y_BOSS4, Y_BOSS5, Y_BOSS6, Y_BOSS7, Y_HOLD, Y_CLEAR, Y_GO, Y_CAPTAIN, Y_CHECK, Y_PATCHED, Y_STRONGER, Y_LOG, Y_CORES, Y_RAPID, Y_BARRIER, Y_SKYFIRE, Y_FULL, Y_LOST, Y_RUN, Y_G0, Y_G1, Y_G2, Y_G3, Y_G4, Y_G5, Y_G6, Y_G7, Y_H1, Y_H2, Y_H3, Y_H4, Y_H5, Y_H6, Y_H7, Y_H8, Y_H9, Y_H10, Y_TIDE, Y_STORM, Y_RIP = Y_STORM+14, Y_PARRY, Y_FEVER, Y_DEAL, Y_DEALOK, Y_D0, Y_MEDAL = Y_D0+6, Y_M0, Y_H11 = Y_M0+N_MEDAL, Y_H12, Y_H13, Y_H14, Y_ONEUP, Y_GETUP };
 void snd_tick(void);

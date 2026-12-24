@@ -3,6 +3,7 @@
 import math, sys
 import numpy as np
 from rt import Model, Mat, shoot, pixels
+import troops
 SHELL, FLESH, DARK, BONE, GLOW, MID, METAL, SKIN, LIMB, PLATE, TROU = range(11)
 MATS = {SHELL: Mat((1, 2, 3), .50, .885, 1.), FLESH: Mat((1, 2, 2), .56, .95, .9), DARK: Mat((1, 1, 2), .45, .80, 1.), BONE: Mat((2, 3, 3), .52, .70, 1.5), GLOW: Mat((3, 3, 3), .1, .2, 3.5), MID: Mat((2, 2, 2), .1, .2, 1.4), METAL: Mat((1, 2, 3), .55, .86, 1.),
         SKIN: Mat((1, 2, 3), .34, .80, 1.), LIMB: Mat((1, 2, 2), .26, .9, 1.15), PLATE: Mat((2, 2, 3), .30, .62, 1.1), TROU: Mat((1, 2, 2), .36, .9, 1.0)}
@@ -168,19 +169,6 @@ def borer(ph, act):
     m.ell(GLOW, (S(a+3)*.9, 2.6, z), 1.3); return m
 
 
-def trooper(ph, act, shield=False):
-    """Halden security: grey armour, one red eye"""
-    m = Model(); a = ph*2*PI; q = {'walk': 0, 'wind': -.6, 'hit': -1.0, 'hurt': -1.6}[act]
-    for s in (1, -1): t = a+(0 if s > 0 else PI); m.limb(TROU, [(s*1.7, 0, 9), (s*2.0, S(t)*2+.8, 5), (s*2.0, S(t)*3.6, 1.2+max(0, C(t))*2)], 1.9, 1.5); m.ell(PLATE, (s*2.0, S(t)*2+1.6, 5.2), (1.5, 1.2, 1.6))
-    m.ell(PLATE, (0, q*.4, 13.2), (3.9, 3.0, 4.0)); m.box(PLATE, (0, 2.4+q*.4, 14.2), (2.8, .9, 2.4), .6); m.ell(DARK, (0, .4+q, 19.0), (2.3, 2.4, 2.4)); m.ell(PLATE, (0, -.2+q, 20.0), (2.9, 3.0, 2.1)); m.box(GLOW, (0, 3.0+q, 19.0), (1.9, .6, .7), .3)
-    for s in (1, -1): m.ell(PLATE, (s*4.4, q*.5, 15.8), (1.9, 2.0, 1.9)); m.limb(TROU, [(s*4.2, .4, 15), (s*4.4, 3+q, 12), (s*1.6, 6+q, 12.6)], 1.4, 1.1)
-    if shield: m.box(PLATE, (0, 7.6+q*1.6+(3 if act == 'hit' else 0), 10.6), (6.0, .9, 8.2), 1.2, tilt=-6); m.box(GLOW, (0, 8.8+q*1.6+(3 if act == 'hit' else 0), 15.6), (3.4, .4, .8), .2)
-    else: m.box(DARK, (1.4, 7.4+q, 12.8), (1.0, 4.6, 1.3), .3); m.cap(METAL, (1.4, 11+q, 13), (1.4, 13.6+q, 13), .8, .7); (m.ell(GLOW, (1.4, 14.6+q, 13), (1.6, 1.8, 1.6)) if act == 'hit' else None)
-    return m
-def guard(ph, act): return trooper(ph, act)
-def shielder(ph, act): return trooper(ph, act, True)
-
-
 def drone(ph, act):
     """a flying eye with two fans"""
     m = Model(); z = 11+.5*S(ph*2*PI); m.ell(METAL, (0, 0, z), (3.4, 3.2, 2.7)); m.ell(DARK, (0, 2.0, z-.2), (2.2, 1.8, 1.9)); m.ell(GLOW, (0, 3.4, z-.2), (1.5, .9, 1.3) if act != 'wind' else (2.1, 1.2, 1.9))
@@ -249,12 +237,13 @@ def eyebud(ph, act):
 #        model, columns and rows of 8x16, anchor x, y (feet), steps, scale, turned towards us
 KINDS = {'mite': (mite, 2, 1, 8, 13, 6, 1.35, 20), 'hound': (hound, 3, 1, 11, 14, 8, 1.12, 16), 'spitter': (spitter, 2, 1, 8, 14, 6, .92, 22), 'ram': (ram, 4, 2, 16, 29, 6, 1.0, 14), 'snapper': (snapper, 3, 1, 11, 14, 6, 1.1, 22), 'eel': (eel, 2, 1, 7, 15, 6, 1.0, 14),
     'wasp': (wasp, 2, 1, 8, 15, 4, .98, 18), 'leaper': (leaper, 3, 1, 12, 14, 6, 1.18, 16), 'husk': (husk, 2, 2, 7, 28, 8, 1.06, 26), 'stalker': (stalker, 3, 1, 10, 14, 6, 1.14, 16), 'bloomer': (bloomer, 3, 2, 12, 28, 6, .98, 10), 'puffer': (puffer, 2, 1, 8, 15, 6, .84, 30),
-    'slag': (slag, 2, 1, 8, 14, 6, 1.05, 26), 'borer': (borer, 2, 2, 7, 28, 6, 1.35, 20), 'guard': (guard, 3, 2, 9, 28, 8, 1.02, 24), 'shielder': (shielder, 3, 2, 9, 28, 8, 1.04, 26), 'drone': (drone, 2, 1, 8, 15, 4, 1.05, 34), 'priest': (priest, 2, 2, 7, 29, 6, 1.0, 26),
-    'brute': (brute, 4, 2, 15, 29, 8, 1.0, 14), 'sapper': (sapper, 2, 1, 8, 14, 6, 1.12, 18), 'nest': (nest, 3, 2, 12, 28, 6, .92, 14), 'turret': (turret, 3, 1, 9, 14, 1, .92, 16), 'capsule': (capsule, 2, 1, 8, 14, 4, .92, 24), 'eyebud': (eyebud, 2, 1, 8, 15, 4, .9, 20)}
+    'slag': (slag, 2, 1, 8, 14, 6, 1.05, 26), 'borer': (borer, 2, 2, 7, 28, 6, 1.35, 20), 'guard': troops.KINDS['guard'], 'shielder': troops.KINDS['shielder'], 'drone': (drone, 2, 1, 8, 15, 4, 1.05, 34), 'priest': (priest, 2, 2, 7, 29, 6, 1.0, 26),
+    'brute': (brute, 4, 2, 15, 29, 8, 1.0, 14), 'sapper': (sapper, 2, 1, 8, 14, 6, 1.12, 18), 'nest': (nest, 3, 2, 12, 28, 6, .92, 14), 'turret': (turret, 3, 1, 9, 14, 1, .92, 16), 'capsule': (capsule, 2, 1, 8, 14, 4, .92, 24), 'eyebud': (eyebud, 2, 1, 8, 15, 4, .9, 20)}; KINDS.update({k: v for k, v in troops.KINDS.items() if k not in KINDS}); MATS.update(troops.MATS)
 AIMS = (0, 35, 70, 105, 140, 180)
 LIGHT_ = np.array([.10, .62, .78]); LIGHT_ = LIGHT_/np.linalg.norm(LIGHT_)
 def poses(kind):
     """walking steps, about to strike, striking (two pictures), hurt; the turret: its gun in six directions, twice"""
+    if kind in troops.POSES: return troops.POSES[kind]
     if kind == 'turret': return [(0, 'walk', a) for a in AIMS]+[(0, 'hit', a) for a in AIMS]
     st = KINDS[kind][5]; return [(i/st, 'walk') for i in range(st)]+[(0, 'wind'), (0, 'hit'), (.12, 'hit'), (0, 'hurt')]
 def shot(kind, *q):
@@ -265,7 +254,7 @@ def shot(kind, *q):
 
 COL = {  # colours 1..3
     'hot': [(112, 0, 70), (255, 60, 140), (255, 244, 250)], 'violet': [(22, 10, 34), (124, 62, 150), (238, 170, 250)], 'rust': [(30, 12, 14), (168, 64, 40), (255, 190, 110)], 'moss': [(12, 24, 20), (70, 132, 72), (214, 250, 130)],
-    'bone': [(26, 18, 26), (150, 118, 106), (250, 232, 196)], 'steel': [(14, 18, 30), (92, 112, 142), (226, 240, 255)], 'ember': [(40, 10, 8), (220, 84, 24), (255, 236, 130)], 'ice': [(10, 20, 44), (60, 130, 196), (206, 250, 255)], 'pink': [(40, 8, 30), (200, 60, 110), (255, 196, 190)]}
+    'bone': [(26, 18, 26), (150, 118, 106), (250, 232, 196)], 'steel': [(14, 18, 30), (92, 112, 142), (226, 240, 255)], 'ember': [(40, 10, 8), (220, 84, 24), (255, 236, 130)], 'ice': [(10, 20, 44), (60, 130, 196), (206, 250, 255)], 'pink': [(40, 8, 30), (200, 60, 110), (255, 196, 190)], **troops.COL}
 
 
 def rgb(img, col): l = np.array([(74, 74, 100)]+[tuple(c) for c in COL[col]], np.uint8); return l[img]

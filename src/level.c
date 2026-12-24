@@ -9,7 +9,7 @@ static seg_t sg; static stage_t st; static u8 sp[4], sp_have; static u16 sp_p; s
 #define RUN_LEG 4                                          /* pieces of one place before the endless run goes elsewhere */
 static u8 wq_k[8], wq_a[8], wq_x[8], wq_y[8], wq_n;             /* those who found no room yet */
 static u8 top_up, tide_w; u16 tide_h;                      /* a stage that goes up: rows instead of columns, and what rises from below: how high it is, counted like cam */
-static u8 waves, hold_t, hold_n; static u16 hold_at; static u8 hold_k, hold_a;
+static u8 waves, hold_t, hold_n, run_t; static u16 hold_at; static u8 hold_k, hold_a;
 u8 chk_seg; static u8 chk_on, chk_new; static u16 chk_at, seg_at;                      /* where the piece that comes in began, in pixels */
 
 void colours(const u8 *c) BANKED { u8 i; for (i = 0; i != 3; i++) { apal[i] = c[i]; memcpy(obp+40+(i << 3), hive_pal[c[i]], 8); } pal_new |= P_OB; }
@@ -97,25 +97,35 @@ void stage_load(u8 n) BANKED {
   sky_in(); if (!up_) { u8 c; for (c = 0; c != 32; c++) { while (vq_left < 12) frame(); cq(c); if ((c & 7) == 7) frame(); } } colours(st.ap); memcpy(bgp+56, bar_pal, 8); memcpy(obp, obj_pal, 40); frame(); aliens_clear(); fx_clear();
 }
 void level_begin(u8 seg) BANKED {                            /* the first screenful from a piece on */
-  u8 i; cam = 0; camx = camy = 0; cols = 0; eof = 0; seg_n = seg-1; col = 32; cam_end = 0xFFFF; wq_n = 0; hold_at = 0xFFFF; hold_n = 0; gst = G_GO; run_last = 255; seg_i = 0; stop_t = slow_t = shake = light_t = 0; tide = 0; goal = 0;
+  u8 i; cam = 0; camx = camy = 0; cols = 0; eof = 0; seg_n = seg-1; col = 32; cam_end = 0xFFFF; wq_n = 0; hold_at = 0xFFFF; hold_n = 0; run_t = 100; gst = G_GO; run_last = 255; seg_i = 0; stop_t = slow_t = shake = light_t = 0; tide = 0; goal = 0;
   tide_h = 0; tide = 255; tide_w = 0; top_up = 0;
   if (up_) for (i = 0; i != ROWS_UP; i++) { while (vq_left < 60) frame(); lay_up(); } else for (i = 0; i != 24; i++) { while (vq_left < 40) frame(); lay(); } frame(); frame();
 }
 
 static const u8 wave_k[7][6] = {
-  { K_MITE, K_HOUND, K_HUSK, K_HOUND, K_MITE, K_WASP }, { K_GUARD, K_GUARD, K_SHIELDER, K_DRONE, K_MITE, K_SAPPER }, { K_WASP, K_LEAPER, K_SLAG, K_WASP, K_LEAPER, K_SLAG },
-  { K_GUARD, K_DRONE, K_LEAPER, K_SHIELDER, K_WASP, K_RAM }, { K_STALKER, K_HUSK, K_SNAPPER, K_STALKER, K_BRUTE, K_HUSK }, { K_HOUND, K_LEAPER, K_BORER, K_PUFFER, K_PRIEST, K_LEAPER }, { K_BRUTE, K_STALKER, K_LEAPER, K_PRIEST, K_BORER, K_HOUND } };
+  { K_RUNNER, K_RUNNER, K_GUARD, K_RUNNER, K_HOUND, K_RUNNER }, { K_RUNNER, K_GUARD, K_SHIELDER, K_RUNNER, K_GUARD, K_DRONE }, { K_RUNNER, K_GUARD, K_WASP, K_RUNNER, K_JET, K_RUNNER },
+  { K_RUNNER, K_GUARD, K_JET, K_COMMANDO, K_RUNNER, K_DRONE }, { K_RUNNER, K_HUSK, K_COMMANDO, K_GUARD, K_RUNNER, K_JET }, { K_RUNNER, K_LEAPER, K_GUARD, K_COMMANDO, K_HOUND, K_RUNNER }, { K_COMMANDO, K_RUNNER, K_GUARD, K_HOUND, K_JET, K_RUNNER } };
 /* ---------------------------------------------------------------- waves: the way on is shut until they are dead */
 static u16 idle;                                             /* how long nobody has been seen */
 FN u8 top_of(u8 x) { u8 y = 104; while (y > 40 && cell(x, y-1) & C_WALL) y -= 8; return y; }      /* never inside a step of the ground */
-FN void wave(void) {
-  u8 n = 2+(stage >> 1)+hard+co, k, l; const u8 *w = wave_k[stage]; idle = 0;
+FN void wave(void) {                                         /* from both sides */
+  u8 n = 3+(stage > 3)+hard+co, k, l; const u8 *w = wave_k[stage]; idle = 0;
   if (hold_k == G_CAPT) n = waves == 1 ? 1 : 2+hard; if (n > 5) n = 5;
-  while (n) { k = w[rndn(6)]; if (hold_k == G_CAPT && waves == 1) { k = hold_a; queue(k, camx+170, top_of(camx+170), 0); hold_n = 1; return; } l = (n & 1) && k != K_GUARD && k != K_SHIELDER ? 0x80 : 0; queue(k, camx+168+(n << 2), k == K_WASP || k == K_DRONE || k == K_PUFFER ? 40+rndn(30) : top_of(l ? camx-12 : camx+168+(n << 2)), l); n--; }
+  while (n) {
+    k = w[rndn(6)]; if (hold_k == G_CAPT && waves == 1) { queue(hold_a, camx+170, top_of(camx+170), 0); hold_n = 1; return; }
+    l = (n & 1) && k != K_GUARD && k != K_SHIELDER && k != K_JET ? 0x80 : k == K_GUARD ? 1 : 0; queue(k, camx+168+(n << 2), k == K_WASP || k == K_DRONE || k == K_JET ? 40+rndn(30) : top_of(l & 0x80 ? camx-12 : camx+168+(n << 2)), l); n--;
+  }
+}
+/* there is always somebody running in: mostly from the right, sometimes from behind, on the ground or along a ledge */
+FN void runners(void) {
+  u8 i, r, c = 0, l, n = 0, at[4], k; if (run_t) { run_t--; return; } run_t = (hard ? 40 : 74)+(rnd() & 63); if (en_n > (hard ? 7 : 5) || cam == cam_end) return;
+  l = (rnd() & 7) < 2 && cam > 80; k = l ? camx-10 : camx+174;
+  for (r = 24; r != 128; r += 8) { i = cell(k, r); if ((i & (C_WALL | C_LEDGE | C_BAD)) && !(i & C_BAD) && !((c | cell(k, r-16)) & C_WALL) && n != 4) at[n++] = r; c = i; } if (!n) return;
+  r = at[rnd() & 1 ? n-1 : rndn(n)]; c = rnd(); i = alien_new(c < 40 ? K_GUARD : c < 60 && stage > 2 ? K_COMMANDO : K_RUNNER, k, r, c < 40 ? 1 : 0); if (i != 255 && l) en[i].dir = 0;
 }
 FN void hold(void) {
   u8 i, n, s; alien *a;
-  if (gst == G_GO) { if (cam != hold_at) return; gst = hold_k; waves = hold_k == G_CAPT ? 2 : 3; hold_t = 40; say(Y_HOLD, 120); sfx(S_WARN); return; }
+  if (gst == G_GO) { if (cam != hold_at) return; gst = hold_k; waves = 2; hold_t = 40; say(Y_HOLD, 120); sfx(S_WARN); return; }
   if (hold_t) { hold_t--; if (!hold_t) { waves--; wave(); } return; }
   if (hold_n && !wq_n) { for (i = 0; i != NE; i++) if (en[i].kind == hold_a && en[i].st == 250) { captain_new(i); hold_n = 0; break; } }
   if (wq_n || (tick & 1)) return; idle += 2;
@@ -150,11 +160,11 @@ void level_step(void) BANKED {
     if (x < 16 && m->act < A_TAG && !m->inv) soldier_hurt(lead, 1, 0);
   }
   else if (st.own && gst == G_GO) { n = tick & 1 ? st.own : st.own >> 1; if (x > 100) n++; }
-  else { w = m->dir ? 92 : 68; n = 0; if (x > w && x < 180) { x -= w; n = x > 40 ? 3 : x > 14 ? 2 : (x > 4 || (tick & 1)) ? 1 : 0; } }
+  else { w = m->dir ? 92 : 54; n = 0; if (x > w && x < 180) { x -= w; n = x > 40 ? 3 : x > 14 ? 2 : (x > 4 || (tick & 1)) ? 1 : 0; } }
   while (n && cam != cam_end) { cam++; n--; if (eof && cam == (cols << 3)-256+96) { cam_end = cam; gst = G_EXIT; } }
   camx = (u8)cam; camy = 0;
   who_waits();
-  if (hold_at != 0xFFFF) hold();
+  if (hold_at != 0xFFFF) hold(); if (gst == G_GO && gmode != 4) runners();
   if (chk_on && gst == G_GO && (u16)(cam+x) > chk_at) { chk_on = 0; chk_seg = chk_new; { say(Y_CHECK, 90); sfx(S_CORE2); for (n = 0; n != 2; n++) if (!pl[n].hp) { pl[n].hp = 1; if (co) pl[n].act = A_RUN; } } }
 }
 /* where the picture is, right before it is drawn */

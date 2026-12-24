@@ -28,7 +28,9 @@ void items_step(void) BANKED {
         case I_CORES: cores += 5; points(30); sfx(S_CORE2); say(Y_CORES, 80); break;
         case I_HEART: if (m->hpmax < 8) m->hpmax++; m->hp = m->hpmax; sfx(S_CORE2); say(Y_STRONGER, 100); break;
         case I_LOG: logs |= 1 << q->a; s_logs = 1; points(100); sfx(S_EVID); say(Y_LOG, 120); break;
-        case I_GUN: if (m->wpn == q->a) { if (m->mk < 2) m->mk++; else { charge = CH_FULL; } } else { m->wpn = q->a; m->mk = marks[q->a]; } m->jam = m->heat = m->cool = 0; owned |= (u16)1 << q->a; points(20); sfx(S_WEAPON); say(Y_G0+q->a, 100); break;
+        case I_GUN:
+          sfx(S_WEAPON); points(20); if (q->a == G_ONEUP) { one_up(); break; } if (q->a == G_RAPID) { m->rapid = 1; say(Y_RAPID, 100); break; } if (q->a == G_BARRIER) { m->shield = hard ? 110 : 170; say(Y_BARRIER, 100); break; }
+          if (m->wpn == q->a) { if (m->mk < 2) m->mk++; else charge = CH_FULL; } else { m->wpn = q->a; if (m->mk < marks[q->a]) m->mk = marks[q->a]; else if (m->mk) m->mk--; } m->beam = m->cool = 0; owned |= (u16)1 << q->a; say(Y_G0+q->a, 100); break;
       }
       hud_new = 1; item_off(q); break;
     }

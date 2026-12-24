@@ -3,7 +3,7 @@ exchanges those that have left the screen."""
 import importlib, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-import plans, themes, quant, skies, seam
+import crews, plans, themes, quant, skies, seam
 from paint import Paint, tone
 from pack import cached
 CM = np.array([0, 1, 2, 4, 9], np.uint8); JOBS = int(os.environ.get('JOBS', 5)); PIECE = 'tone'; NO = {s.name: i for i, s in enumerate(plans.STAGES)}
@@ -61,8 +61,8 @@ def build(pk):
     segs = []; rows = []; pk.add('TIDE', quant.enc(tide()))
     for s, (PAL, q, _) in zip(plans.STAGES, R):
         nb = sum(b[0] for b in s.bands); pb, pa = pk.add('_pal', pals(PAL)); first = len(segs); sky = (0, 0)
-        for (txt, _), (ix, own) in zip(s.segs, q):
-            g, E = plans.grid(txt, s.up)
+        for k, ((txt, _), (ix, own)) in enumerate(zip(s.segs, q)):
+            g, E = plans.grid(txt, s.up, (s.theme, k))
             if s.up:                                        # row by row: 32 rows of 20 tiles; colours and walls 32 bytes a row
                 tb, ta = pk.add('_level', quant.enc(ix)); at = np.zeros((32, 32), np.uint8); at[:, :20] = own.reshape(32, 20); cm = np.full((32, 32), 1, np.uint8); cm[:, :20] = CM[g]
                 ab, aa = pk.add('_plan', at.tobytes()+cm.tobytes()+b''.join(bytes(e) for e in E)+b'\xff'); segs.append((tb, ta, ab, aa)); continue
@@ -70,7 +70,7 @@ def build(pk):
             ab, aa = pk.add('_plan', at.tobytes()+CM[g].T.tobytes()+b''.join(bytes(e) for e in E)+b'\xff'); segs.append((tb, ta, ab, aa))
         if nb: ix, own = q[-1]; at = colmajor(own, 32).astype(np.uint8)+np.repeat(np.arange(32) >= 16, nb).astype(np.uint8)*8; sky = pk.add('_sky', quant.enc(colmajor(ix, 32))+at.tobytes())
         b = list(s.bands)+[(0, 0, 0)]*(3-len(s.bands)); import hive
-        rows.append(f'{{{pb},(const u8*){pa},{first},{len(s.segs)},{sky[0]},(const u8*){sky[1]},{nb},{{'+','.join('{%d,%d,%d}' % x for x in b)+'},{'+','.join(str(list(hive.COL).index(c)) for c in s.pals)+f'}},M_{s.song.upper()},{s.weather},{s.auto},{int(s.up)}}}')
+        rows.append(f'{{{pb},(const u8*){pa},{first},{len(s.segs)},{sky[0]},(const u8*){sky[1]},{nb},{{'+','.join('{%d,%d,%d}' % x for x in b)+'},{'+','.join(str(list(hive.COL).index(c)) for c in crews.PALS[s.theme])+f'}},M_{s.song.upper()},{s.weather},{s.auto},{int(s.up)}}}')
     pk.head.append('typedef struct { u8 tb; const u8 *t; u8 ab; const u8 *a; } seg_t;\ntypedef struct { u8 rows, shift, own; } band_t;\ntypedef struct { u8 pb; const u8 *p; u8 seg0, segs, kb; const u8 *k; u8 top; band_t band[3]; u8 ap[3], song, weather, own, up; } stage_t;')
     pk.head.append(f'extern const seg_t segs[{len(segs)}]; extern const stage_t stages[{len(rows)}];'); pk.define('N_STAGES', len(rows))
     pk.tabs.append(f'const seg_t segs[{len(segs)}] = {{'+','.join(f'{{{a},(const u8*){b},{c},(const u8*){d}}}' for a, b, c, d in segs)+'};'); pk.tabs.append(f'const stage_t stages[{len(rows)}] = {{'+',\n'.join(rows)+'};')
@@ -78,9 +78,9 @@ def show(i, path, z=2):
     from PIL import Image
     s = plans.STAGES[i]; PAL, q, ims = one(i); w = 20 if s.up else 32; L = [quant.join(np.take_along_axis(PAL[o], x[..., None], 1), w) for x, o in q[:len(s.segs)]]; nb = sum(b[0] for b in s.bands)
     if nb: K = quant.join(np.take_along_axis(PAL[q[-1][1]], q[-1][0][..., None], 1), 32)
-    for m, (t, _) in zip(L, s.segs):
+    for n, (m, (t, _)) in enumerate(zip(L, s.segs)):
         if nb: m[:nb*8] = K
-        for a, b, k, v in plans.grid(t, s.up)[1]:             # where somebody waits: a small mark
+        for a, b, k, v in plans.grid(t, s.up, (s.theme, n))[1]:             # where somebody waits: a small mark
             x, y = (b, (31-a)*8+4) if s.up else (a*8+4, b+4); m[max(0, y-2):y+2, max(0, x-2):x+2] = (1, .2, 1) if k < 128 else (.2, 1, 1)
     n = 8 if s.up else 3
     while len(L) % n: L.append(L[0]*0)

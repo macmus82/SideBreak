@@ -21,8 +21,8 @@ void ui_rank(u16 t) BANKED {
   if (med.got != med_was) { char w[12]; for (i = 0; (med.got ^ med_was) >> i & 1 ? 0 : 1; i++); med_was = med.got; word_(Y_M0+i, w); print(1, 15, "Medal", TXT); bold(8, 15, w, TXT); sfx(S_WIN); } print(5, 16, "A: go on", TXT); while (!(KEYS & OKAY)) tick_(); sfx(S_OK); dark_(); song(0);
 }
 /* ---------------------------------------------------------------- one of three */
-static const char *const bn_n[N_BOON] = { "MEDKIT", "HOT LOADS", "HEAT SINK", "LEECH ROUNDS", "BEACON", "THRUSTERS", "SCAVENGER", "QUICK HANDS", "GHOST STEP", "LAST BREATH" };
-static const char *const bn_t[N_BOON] = { "+1 health", "Harder shots", "Cooler guns", "Kills heal", "Skyfire sooner", "Extra air move", "More to find", "Wider blue mark", "Safe for longer", "At 1 health: x2" };
+static const char *const bn_n[N_BOON] = { "MEDKIT", "HOT LOADS", "RAPID FIRE", "LEECH ROUNDS", "BEACON", "THRUSTERS", "SCAVENGER", "DOG TAG", "GHOST STEP", "LAST BREATH" };
+static const char *const bn_t[N_BOON] = { "+1 health", "Harder shots", "Faster guns", "Kills heal", "Skyfire sooner", "Extra air move", "More to find", "One more life", "Safe for longer", "At 1 health: x2" };
 static const u8 bn_m[N_BOON] = { 3, 3, 3, 3, 3, 2, 2, 2, 2, 1 };
 /* the endless run: three doors after every leg */
 static const char *const dr_n[6] = { "FIELD LAB", "INFIRMARY", "VAULT", "WORKSHOP", "THE DARE", "THE LAIR" };
@@ -47,7 +47,7 @@ u8 ui_doors(void) BANKED {
 }
 void ui_boon(void) BANKED {
   u8 i, k, s; for (n = 0, i = 0; i != 60 && n != 3; i++) { k = rndn(N_BOON); if (boon[k] >= bn_m[k]) continue; if ((n && c[0] == k) || (n == 2 && c[1] == k)) continue; c[n++] = k; } if (!n) return;
-  s = cards(0); k = c[s]; boon[k]++; if (k == BN_HP) for (i = 0; i != 2; i++) { if (pl[i].hpmax < 8) pl[i].hpmax++; pl[i].hp = pl[i].hpmax; } put(5+boon[k]-1, 5+(s << 2), '|', TXT); sfx(S_WEAPON); for (i = 0; i != 30; i++) tick_(); dark_(); song(0);
+  s = cards(0); k = c[s]; boon[k]++; if (k == BN_LIFE && lives < 9) lives++; if (k == BN_HP) for (i = 0; i != 2; i++) { if (pl[i].hpmax < 8) pl[i].hpmax++; pl[i].hp = pl[i].hpmax; } put(5+boon[k]-1, 5+(s << 2), '|', TXT); sfx(S_WEAPON); for (i = 0; i != 30; i++) tick_(); dark_(); song(0);
 }
 
 /* ---------------------------------------------------------------- the armoury: which weapon each soldier takes, and marks for the cores */
@@ -64,7 +64,7 @@ FN void gun_(u8 i) {
   if (m < 2) { print(7, y+4, "A: better  `", TXT); num(18, y+4, mk_cost[m], TXT); } else print(7, y+4, "Best it gets", TXT);
 }
 /* what this soldier's weapon does for the other one's */
-static const char *const ln_t[8] = { "speed", "width", "fire", "sparks", "pierce", "bounce", "rockets", "chill" };
+static const char *const ln_t[8] = { "speed", "width", "fire", "speed", "pierce", "blasts", "rockets", "grenade" };
 FN void gives(u8 i) { clear(7, 1); print(0, 7, i ? "Gives Rusk:" : "Gives Vey:", TXT); print(i ? 12 : 11, 7, ln_t[pl[i].wpn], TXT); }
 FN void hold_(void) { u8 i; if (sel < 2) gives(sel); else clear(7, 1); for (i = 0; i != 2; i++) { u8 y = i ? 8 : 2, n = len(arm_n[pl[i].wpn]); put(6, y+3, i == sel ? '{' : ' ', TXT); if (7+n < 20) put(7+n, y+3, i == sel ? '}' : ' ', TXT); } clear(14, 3); if (sel < 2) print(0, 14, arm_t[pl[sel].wpn], TXT); else print(3, 15, "Ready to move out", TXT); choice("MOVE OUT", 17); if (sel != 2) { put(4, 17, ' ', TXT); put(15, 17, ' ', TXT); } }
 FN void bank_(void) { print(15, 0, "     ", TXT); put(15, 0, '`', TXT); num(16, 0, cores, TXT); }

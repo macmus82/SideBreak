@@ -7,7 +7,6 @@ u8 __at(0xC400) ex[16]; u8 __at(0xC410) ey[16]; u8 __at(0xC420) er[16]; u8 __at(
 volatile u8 ready, frames, pal_g; u8 tick, vq_t, vq_e, vq_h, vq_left, cq_t, cq_e, cq_h, pal_new, hud_new, hud_go, wy, due, ly_new, ly_n; u8 on;
 u8 *fd_p; u8 fd_t, fd_a, fd_m; u16 rs, vrs; u8 pad[2], pad0[2], hit[2], let[2]; u8 co, me, sides;
 static u8 save_b;
-const u8 rl_at[N_WPN] = { 2, 1, 2, 3, 3, 2, 1, 2 };                       /* where on the bar each weapon has its mark: piece 1 to 3 */
 const i8 sn64[80] = { 0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64,64,64,63,61,59,56,53,49,45,41,36,30,24,19,12,6,0,-6,-12,-19,-24,-30,-36,-41,-45,-49,-53,-56,-59,-61,-63,-64,-64,-64,-63,-61,-59,-56,-53,-49,-45,-41,-36,-30,-24,-19,-12,-6,0,6,12,19,24,30,36,41,45,49,53,56,59,61,63,64 };
 
 /* ---------------------------------------------------------------- the blank
@@ -455,15 +454,14 @@ u8 spent(void) NONBANKED { u8 l, d = due-blanks(); if (d == 1) { l = LY_REG; ret
 u8 lines(void) NONBANKED { u8 l, f; do { f = blanks(); l = LY_REG; } while (f != blanks()); return (u8)(f*154)+(l > 143 ? l-144 : l+10); }
 u8 big_n, bu_sp;
 /* picture, colours, how it is drawn (src/fast.c) */
-static const u8 fx_look[30] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, 0,0,0, 0,0,0, T_DUST,2,0xC0 };
+static const u8 fx_look[30] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, T_FLAME2,3,0x21, 0,0,0, T_DUST,2,0xC0 };
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
   static u8 nx; u8 i = 0; effect *f = fx;
   while (i < NF && f->k) { f++; i++; }
   if (i == NF) { do { nx = nx+1 == NF ? 0 : nx+1; f = fx+nx; } while (f->k == X_BOOM && ++i < NF+3); if (f->k == X_BOOM) return 255; i = nx; }
   f->k = k; f->x = x; f->y = y; f->t = t; f->a = a;
   if (k == X_BOOM) big_n++;
-  else if (k == X_ZAP) { a = ((a+4) >> 3) & 3; f->q = a == 3 ? 0x24 : 4; f->p = a ? a == 2 ? T_ZAP1 : T_BEAM2 : T_ZAP0; f->m = a & 1 ? 0 : 0x10; }
-  else { const u8 *q = fx_look+(k << 1)+k; f->p = *q++; f->q = *q++; f->m = *q; if (k == X_GORE) f->q = a; }
+  else { const u8 *q = fx_look+(k << 1)+k; if (k == X_POP) f->t = 12; f->p = *q++; f->q = *q++; f->m = *q; if (k == X_GORE) f->q = a; }
   return i;
 }
 u8 leech;                                              /* kills until somebody feels better */

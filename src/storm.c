@@ -7,7 +7,7 @@ u8 charge, gold_n, sky_t, sky_x, sky_y, sh_i, near_t, capt; static u8 sky_i, cap
 #define SXH(s) (((u8 *)&(s)->x)[1])
 #define SYH(s) (((u8 *)&(s)->y)[1])
 void shoot(u8 k, u8 sx, u8 sy, u8 ang, u8 v) BANKED {
-  u8 i; shot *s; if (full) return; if (hard && v < 100) v += v >> 3;
+  u8 i; shot *s; if (full) return; if (!hard) v -= v >> 2;
   for (i = NS; i; i--) { if (++sh_i == NS) sh_i = 0; s = sh+sh_i; if (!s->k) { s->k = k; s->x = (u16)sx << 8; s->y = (u16)sy << 8; s->vx = mul6(SX(ang), v); s->vy = mul6(SY(ang), v); s->t = 240; return; } }
   full = 1;
 }
@@ -79,7 +79,7 @@ void storm_run(u8 x, u8 y) BANKED {
   if (sto.left) sto.left--;
   for (j = 0; j != 2; j++, q++) {
     if (!q->every) continue; if (sto.l[j].c) { sto.l[j].c--; continue; }
-    v = q->every; if (hard) v -= v >> 2; sto.l[j].c = v-1; if (sto.left && sto.left < 40) continue;      /* it dies down before it ends */
+    v = q->every; if (!hard) v += v >> 1; sto.l[j].c = v-1; if (sto.left && sto.left < 40) continue;      /* it dies down before it ends */
     k = q->how & L_BLUE ? SH_BLUE : q->how & L_FALL ? SH_FALL : SH_DROP; a = sto.l[j].a; h = sto.l[j].n++; v = q->v; if (q->how & L_STEP) v += (h & 3) << 2; ox = x; oy = y;
     if (q->how & L_TOP) { n = (h*3+(a & 7)) & 7; for (i = 0, ox = camx+(h & 1 ? 8 : 18); i != 8; i++, ox += 20) if (i != n && i != n+1) shoot(k, ox, camy+2, 0, v); sfx(S_SPIT); continue; }
     if (q->how & L_ORB) { i = h << 2; ox += SX(i) >> 1; oy += (SY(i) >> 2)+6; }
@@ -94,11 +94,11 @@ void storm_run(u8 x, u8 y) BANKED {
   }
 }
 
-/* ---------------------------------------------------------------- a captain guards the way: four lives, and a storm of its own */
-void captain_new(u8 i) BANKED { alien *a = en+i; capt = i; capt_t = 150; a->hp <<= 2; if (a->hp > 700) a->hp = 700; say(Y_CAPTAIN, 120); sfx(S_HUGE); quake(10); }
+/* ---------------------------------------------------------------- a captain guards the way: he takes more than the others, and has a storm of his own */
+void captain_new(u8 i) BANKED { alien *a = en+i; capt = i; capt_t = 150; a->hp += a->hp >> (hard ? 0 : 1); if (a->hp > 400) a->hp = 400; say(Y_CAPTAIN, 120); sfx(S_HUGE); quake(10); }
 void captain_dead(u8 x, u8 y) BANKED { capt = 255; sto.on = 0; gold(0, 0, 255); slow_t = 50; flash(1, 8); quake(16); sfx(S_BIGBOOM); fx_new(X_BOOM, x, y, 0, 0); item_new(I_CORES, x-10, y, 0); item_new(I_MED, x+10, y, 0); points(200); }
 FN void captain_step(void) {
-  u8 i = capt; alien *a = en+i; if (!er[i] || a->stun || a->cold > 90) return;
+  u8 i = capt; alien *a = en+i; if (!er[i] || a->stun) return;
   capt_t++; if (capt_t == 226) { fx_new(X_RING, ex[i], ey[i], 14, 0); sfx(S_WARN); } if (!capt_t) storm_begin(14+stage, 0); if (capt_t < 120 && sto.on) storm_run(ex[i], ey[i]);
 }
 void storm_step(void) BANKED { if (sky_t) sky_step(); if (capt != 255) captain_step(); }

@@ -2,16 +2,18 @@
   G a b r    ground from column a to b, its top at row r          B a b r q  a block, rows r to q          P a b r   a ledge you can jump through
   W a b [r]  a pit with the place's liquid from row r (14)        X a b      a pit with nothing in it      I ...     like G, but slippery
   E kind column row [arg]    something that waits there: it wakes when the edge of the screen comes near. arg L: comes from behind; a number: see alien_new()
+(The aliens and soldiers in these lines are the first draft and count no more: crews.py says who really waits.)
 Specials: HOLD n (the camera stops, waves come), CHECK (a place to come back to), LOG, CAPT kind (a captain guards the way)."""
 import os
 import numpy as np
-KIND = 'mite hound spitter ram snapper eel wasp leaper husk stalker bloomer puffer slag borer guard shielder drone priest brute sapper nest turret capsule eyebud'.split()
-GUNS = 'rifle breach dragon arc rail saw swarm frost'.split()
+import crews
+from crews import KIND
 SPEC = {'HOLD': 0x80, 'CHECK': 0x81, 'LOG': 0x82, 'CAPT': 0x83, 'HEART': 0x84, 'CORE': 0x85, 'CRATE': 0x86}
 
 
 def size(up): return (32, 20) if up else (16, 32)              # rows, columns of a piece
-def grid(txt, up=False):
+def grid(txt, up=False, who=None):
+    """cells, and what waits there: (column, height, kind, argument). who: (theme, piece) also asks crews.py"""
     rows, cols = size(up); q = 28 if up else 12
     g = np.zeros((rows, cols), int); E = []
     for c in txt.replace('\n', ';').split(';'):
@@ -19,9 +21,9 @@ def grid(txt, up=False):
         if not w: continue
         k = w[0]
         if k == 'E':
-            n = w[1]; a = w[4] if len(w) > 4 else 0; f = 0
-            if isinstance(a, str) and a[-1:] == 'L': f = 0x80; a = a[:-1] or 0
-            a = GUNS.index(a) if a in GUNS else {'heart': 8, 'cores': 9}.get(a, a); E.append((int(w[2]), int(w[3])*8, SPEC[n] if n in SPEC else KIND.index(n)+1, (KIND.index(a)+1 if a in KIND else int(a)) | f)); continue
+            n = w[1]
+            if n not in SPEC: continue
+            a = w[4] if len(w) > 4 else 0; E.append((int(w[2]), int(w[3])*8, SPEC[n], KIND.index(a)+1 if a in KIND else 0)); continue
         a = [int(v) for v in w[1:]]
         if k == 'G': g[a[2]:, a[0]:a[1]+1] = 1
         elif k == 'I': g[a[2]:, a[0]:a[1]+1] = 4
@@ -30,6 +32,8 @@ def grid(txt, up=False):
         elif k == 'W': r = a[2] if len(a) > 2 else rows-2; g[q:, a[0]:a[1]+1] = 0; g[r:, a[0]:a[1]+1] = 3
         elif k == 'X': g[q:, a[0]:a[1]+1] = 0
         else: raise ValueError(c)
+    if who:
+        E = [(x, y, k, KIND.index(crews.CAPT[who[0]])+1) if k == SPEC['CAPT'] else (x, y, k, a) for x, y, k, a in E]+crews.crew(*who, g)
     return g, sorted((31-y//8, x*8+4, k, a) for x, y, k, a in E) if up else sorted(E)      # upwards: from the bottom row on
 
 

@@ -5,11 +5,11 @@
 /* What the soldiers are asked to do on the side (one contract for each stage), what the cartridge remembers of them (medals), and the
    first lessons. */
 u8 rips, parries, grazes, deal, deal_st, medal_q; static u8 clock_, les_, les_t;
-static const u8 goal_[6] = { 6, 20, 5, 20, 2, 0 };
+static const u8 goal_[6] = { 2, 20, 5, 20, 2, 0 };
 #define PAY 8                                                /* cores */
 static const u8 par[7] = { 120, 130, 130, 130, 140, 150, 160 };
 FN void paid(void) { deal_st = 1; cores += PAY; points(200); sfx(S_WIN); say(Y_DEALOK, 90); medal(MD_DEAL); hud_new = 1; }
-void deeds_new(void) BANKED { rips = parries = grazes = 0; clock_ = 0; deal_st = 0; deal = rndn(6); if (deal == 2 && stage < 1) deal = 0; }
+void deeds_new(void) BANKED { rips = parries = grazes = 0; clock_ = 0; deal_st = 0; deal = rndn(6); if (deal == 2 && stage < 1) deal = 0; if (!deal && depth) deal = 1; }      /* in Endless Run a stage may come without anybody big enough, or a giant */
 /* how far it has come */
 u8 deal_now(void) BANKED { switch (deal) { case 0: return rips; case 1: return top_combo; case 2: return parries; case 3: return grazes; case 4: return hurts; } return 0; }
 void medal(u8 n) BANKED { u16 b = (u16)1 << n; if (dbg_god || (med.got & b)) return; med.got |= b; medal_q = n+1; }

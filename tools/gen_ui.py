@@ -19,7 +19,7 @@ def glyph(c):
     return a
 
 
-HUDC = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!-/:'"
+HUDC = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!-/:"
 def px(rows): return np.array([[int(c) for c in r] for r in rows], np.uint8)
 
 
@@ -33,24 +33,28 @@ def face(who):
 def hud():
     t = []
     for c in HUDC: g = glyph(c); a = np.where(g, 3, 1).astype(np.uint8); t.append(a)
+    t.append(px(['11122111', '11222211', '11133111', '11122111', '12222221', '12122121', '11122111', '11211211']))          # a man: how many lives are left
     t.append(px(['11111111', '12222211', '12333211', '12322211', '12322211', '12222211', '12222211', '11111111'])); t.append(px(['11111111', '10000011', '10111011', '10111011', '10111011', '10111011', '10000011', '11111111']))
     for i in range(5): a = np.ones((8, 8), np.uint8); a[2:6] = 0; a[3:5] = 1; a[2:6, :i*2] = 2; a[2, :i*2] = 3; t.append(a)
     t += [np.ones((8, 8), np.uint8)]*4
     t.append(px(['11111111', '11111111', '12222111', '12222111', '12222111', '11111111', '11111111', '11111111'])); t.append(px(['11111111', '11111111', '10000111', '10110111', '10000111', '11111111', '11111111', '11111111'])); return t
 
 
+WINGS = ['................', '................', '11............11', '1311111111111131', '1331222222221331', '1333211111123331', '1333211111123331', '.13321111112331.', '.13321111112331.', '..133211112331..', '..133211112331..', '...1321111231...', '....12222221....', '.....111111.....', '................', '................']
 BADGE = ['...1111111111...', '.11222222222211.', '1222233333322221', '1223311111133221', '1223111111113221', '1231111111111321', '1231111111111321', '1231111111111321', '1231111111111321', '1231111111111321', '1231111111111321', '1223111111113221', '1223311111133221', '1222233333322221', '.11222222222211.', '...1111111111...']
 TAPE = ['................', '................', '..111111111111..', '.13333333333331.', '1322222222222231', '1321111111111231', '1321221111221231', '1312222112222131', '1312112112112131', '1312222112222131', '1321221111221231', '1321111111111231', '1322222222222231', '1322133333312231', '.11111111111111.', '................']      # a recorded log
 def badge(c):
-    """a weapon on the ground: its letter in a round case"""
-    a = px([r.replace('.', '0') for r in BADGE]); g = glyph(c)
+    """a weapon on the ground: its letter between two wings"""
+    a = px([r.replace('.', '0') for r in WINGS]); g = glyph(c)[:, 1:7]
     for y in range(8):
-        for x in range(8):
-            if g[y, x]: a[y+4, x+4] = 3
+        for x in range(6):
+            if g[y, x]: a[y+4, x+5] = 3
     return a
+def sign(rows): a = px([r.replace('.', '0') for r in WINGS]); a[5:12, 5:11] = 1; b = px(rows); m = b > 0; a[4:12, 4:12][m] = b[m]; return a
+SIGNS = [['00000000', '03003000', '03303300', '00330330', '00033033', '00330330', '03303300', '03003000'], ['00000000', '00333300', '03000030', '30033003', '30033003', '03000030', '00333300', '00000000'], ['00033000', '00033000', '00333300', '03033030', '00033000', '00033000', '00300300', '00300300']]      # rapid fire, a barrier, one more life
 def build(pk):
     import spr
-    pk.add('BADGES', b''.join(spr.grid(a, 2, 1) for a in [badge(c) for c in 'RBDALSWF']+[px([r.replace('.', '0') for r in TAPE])])); t = hud(); assert len(t) == 56, len(t); pk.add('HUD', quant.enc(np.array(t).reshape(-1, 64)))
+    pk.add('BADGES', b''.join(spr.grid(a, 2, 1) for a in [badge(c) for c in 'RSFMLCHG']+[px([r.replace('.', '0') for r in TAPE])]+[sign(r) for r in SIGNS])); t = hud(); assert len(t) == 56, len(t); pk.add('HUD', quant.enc(np.array(t).reshape(-1, 64)))
     pk.add('HUDAT', bytes([0x8F]*64)); f = b''.join(quant.enc(quant_split(face(w))) for w in ('rusk', 'vey')); pk.add('FACES', f); pk.add('RANKS', b''.join(quant.enc(quant_split(big(c))) for c in 'CBAS')); pk.add('ICONS', b''.join(quant.enc(quant_split(icon(i))) for i in range(12)))
 def big(c):
     """32 x 32: S, A, B or C, cast in metal: thick strokes without a gap, light from above on the left"""

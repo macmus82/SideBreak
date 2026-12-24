@@ -1,8 +1,8 @@
 # SIDEBREAK
 
-A side-scrolling run-and-gun for the ModRetro Chromatic and other Game Boy Color hardware, for one player or two with a link cable. It is a
-spinoff of [HIVEBREAK](https://github.com/macmus82/hivebreak) and [HIVEBREAK 2](https://github.com/macmus82/hivebreak2): two other soldiers,
-the same night, and a second hive nobody was told about.
+A side-scrolling run-and-gun in the manner of the old arcade ones, for the ModRetro Chromatic and other Game Boy Color hardware, for one
+player or two with a link cable. It is a spinoff of [HIVEBREAK](https://github.com/macmus82/hivebreak) and [HIVEBREAK 2](https://github.com/macmus82/hivebreak2): two other soldiers,
+the same night, a private army, and a second hive nobody was told about.
 
 ![Real play](docs/img/play.gif)
 
@@ -14,7 +14,7 @@ emulator, or put it on a cartridge that holds 4 MB.
 [Two minutes of play with sound](docs/gameplay.mp4)
 
 Tested in SameBoy and on the Chromatic's own published core running as a simulation, but **not yet on a real console or over a real link
-cable**. All testing was done by a bot; nobody has tuned it by hand yet.
+cable**. All testing was done by a bot, so how hard it feels to a person is a guess made from the numbers below.
 
 ## The story
 
@@ -31,49 +31,84 @@ Who is in front at the end decides how it ends. Find all seven hidden logs and i
 | Input | What happens |
 |---|---|
 | D-pad | Run, and aim in eight directions |
-| Hold B | Fire |
-| B right next to an alien | The blade. It turns shots into gold too |
-| B near an alien that reels (a **B** floats over it) | **Rip**: leap at it and tear it apart, then on to the next one |
-| B with a shot right in front of you | **Parry**: the shot flies back |
+| Hold B | Fire. A shot flies on to the edge of the screen; no gun runs hot or empty |
+| B right next to an enemy | The blade. You keep running, and it turns shots into gold too |
 | A | Jump; hold it to jump higher |
 | A in the air, as Rusk | Ram through whatever is in the way. With DOWN: slam into the ground |
 | A in the air, as Vey | Phase in any direction, through anything |
 | DOWN | Lie down. Most shots go over you |
 | DOWN + A | Slide under them; on a thin platform: drop through |
 | Tap SELECT | The other soldier jumps in and hits everything near; the first one covers for a moment, then rests and heals slowly |
-| Tap SELECT when `S!` blinks | **Skyfire**: a beam from orbit goes from alien to alien, and every shot in the air turns to gold |
+| Tap SELECT when `S!` blinks | **Skyfire**: a beam from orbit goes from enemy to enemy, and every shot in the air turns to gold |
 | Hold SELECT | Stand still and aim |
-| B when the gun is too hot | Press it as the marker crosses the blue mark: the gun is ready at once and hits harder. Miss and it takes longer |
+| B with a shot right in front of you | **Parry**: the shot flies back |
+| B near a big one that reels (a **B** floats over it) | **Rip**: leap at it and tear it apart |
 | START | Pause |
+
+## The guns
+
+![The eight guns at work](docs/img/guns.png)
+
+Shoot the flying capsules and catch the badge. The same badge again makes the gun better, twice; another one changes the gun.
+
+| Badge | Gun | How it shoots |
+|---|---|---|
+| | Rifle | A steady stream, one after the other for as long as you hold B |
+| S | Spread gun | Five pellets in a fan. The better, the more pellets |
+| F | Fire gun | Balls of fire that fly in curls and burn through whatever they meet |
+| M | Machine gun | The stream of the rifle, twice as fast |
+| L | Laser | A long beam that goes through everybody in its way |
+| C | Crusher | Slow rockets that gather speed, and blow up a whole group |
+| H | Homing gun | Pairs of small rockets that look for somebody themselves |
+| G | Grenade gun | Shells that fly in an arc, bounce, and burst |
+
+Three more badges have signs on them: **rapid fire** until you are hit, a **barrier** that throws back whoever you run into, and **one more life**.
+
+## Who is in the way
+
+The company's soldiers guard the place, and there are more of them than aliens: about 50 posted in every stage, and more who run in from both sides.
+An ordinary one falls to a single shot, is thrown back and is gone with a puff. Each kind shows what it is about to do, shoots seldom, and its shots are slow enough to
+jump over.
+
+| | |
+|---|---|
+| Runners | Come from both sides, hop over gaps and steps, never shoot, never stop |
+| Riflemen | Stand, kneel or run in, take aim at where you are in one of five directions, then fire |
+| Snipers | Sit behind sandbags. They can only shoot, and be shot, when they come up |
+| Grenadiers | Throw to where you are now, so don't stay there |
+| Commandos | Run, turn a somersault over your shots, land and fire |
+| Jet troopers | Fly in, stay above you and shoot down |
+| Shield bearers | Nothing gets through from the front until they put the shield aside to shoot |
+| The big ones | A machine gun: one burst at the height of your chest, then one along the ground |
+
+Behind them wait 17 kinds of aliens and machines.
 
 ## What it adds to the old run-and-guns
 
-![A leap, a rip, a parry, Overdrive, a contract, the armoury, three doors, medals](docs/img/moves.png)
+![A rip, a parry, the barrier, Overdrive, back on your feet, the armoury, an upgrade, three doors](docs/img/moves.png)
 
-- **Two soldiers in one life.** Rusk is slow, tough and rams; Vey is quick and slips through things. Swap at any moment, and the swap itself is an attack.
-  When one falls the other one takes over; only when both are down is it over.
-- **Health instead of one-hit deaths**, checkpoints, and as many tries as you need.
-- **Stagger and rip.** Wear an alien down and it reels. Tap B and your soldier leaps at it, tears it apart and is thrown back into the air, with a cool gun
-  and time for the next leap. Every fourth rip heals, and so does every big one. Giants reel too: ripping one open costs it a fourteenth of its health.
+- **Two soldiers in one life.** Rusk is tough and rams; Vey is quick and slips through things. Swap at any moment, and the swap itself is an attack.
+  When one falls the other one takes over. When both are down you get up again where you are, four times in a stage on Normal and twice on Hard, and every 1-UP badge is one more.
+- **Health instead of one-hit deaths**, checkpoints, and as many tries as you need. On Normal a fall into a pit costs no health.
+- **Stagger and rip.** Wear a big one down and it reels. Tap B and your soldier leaps at it, tears it apart, is healed, and is thrown back into the air. Giants reel too:
+  ripping one open costs it a fourteenth of its health.
 - **Parry.** Swing the blade as a shot arrives and it goes back to whoever fired it.
 - **Chains and Overdrive.** Kill after kill without a pause: a bar next to the number shows how long you have for the next one, and shots that miss you by a
-  hair give you more time. Every tenth kill is worth a hive core. At 15 the guns stop overheating for as long as the chain holds.
+  hair give you more time. Every tenth kill is worth a hive core. At 15 the guns fire faster and hit harder for as long as the chain holds.
 - **Two guns at once.** The gun of the soldier who rests changes the gun of the one who fights. Eight guns, 64 pairs:
 
   | The partner carries | Your shots |
   |---|---|
-  | Rifle | come faster |
-  | Breach gun | get two more pellets every third time |
-  | Dragon | set aliens on fire |
-  | Arc rod | send a spark on to the next alien |
-  | Longbolt | go through one more alien |
-  | Ripsaw | come back from walls |
-  | Swarm | bring a rocket with every eighth |
-  | Frost gun | chill until aliens freeze |
+  | Rifle, machine gun | come faster |
+  | Spread gun | get two more pellets every third time |
+  | Fire gun | set enemies on fire |
+  | Laser | go through one more enemy |
+  | Crusher | burst at every sixth hit |
+  | Homing gun | bring a rocket with every eighth |
+  | Grenade gun | bring a grenade with every eighth |
 
-- **Guns with a temper.** All of them run hot, and the jam is a chance: hit the mark and the gun is ready at once.
 - **Being shot at pays.** A shot that passes close charges the Skyfire. Killing things near shots turns those shots into gold.
-- **Contracts.** Each stage has a job on the side: rip six, a chain of twenty, five parries, no more than two hits... It pays eight cores, and cores make
+- **Contracts.** Each stage has a job on the side: two rips, a chain of twenty, five parries, no more than two hits... It pays eight cores, and cores make
   your guns better.
 - **16 medals** that stay on the cartridge. Each one gives you two more cores at the start of every new game.
 - **Upgrades.** After each stage you choose one of three out of ten, so no two runs are the same.
@@ -90,8 +125,8 @@ Every stage ends with one. Each fills the air in its own way, and hurting one en
 
 - Seven stages: a jungle at dusk, the base, a flue to climb with acid rising below you, a train at night, a frozen store, the second hive and its heart.
   Then the way out.
-- 20 kinds of aliens and machines, six captains, seven giants, 18 pieces of music.
-- **Normal and Hard**, **Endless Run** (random stages, a giant after every third, and after each one a choice of three doors: a rest, better guns, cores, an upgrade, a dare that
+- Eight kinds of soldiers, 17 kinds of aliens and machines, six captains, seven giants, 18 pieces of music.
+- **Normal**, for whoever wants to run and shoot, and **Hard**, where they are quicker and fire more; **Endless Run** (random stages, a giant after every third, and after each one a choice of three doors: a rest, better guns, cores, an upgrade, a dare that
   doubles all points, or a giant's lair), **Boss Rush** (seven giants on the clock), and **Mission** (any stage once more).
 - The game saves at every checkpoint, at every giant's door and after every stage, and survives being switched off in the middle of a save.
 
@@ -105,22 +140,22 @@ alone.
 
 ## How it was tested
 
-`test/all.sh` runs everything below one after the other. It was run again and again, each time on a fixed game, until a whole round found nothing:
+`test/all.sh` runs everything below. It was run again and again, each time on a fixed game, until a whole round found nothing:
 
-- **Every picture.** 172,000 pictures from every stage and giant were compared with what they should be, on Normal and Hard: every point of the ground
-  with the map, and every tile and place of every soldier, alien, blast and badge with the art on the cartridge. More than a fifth of them with the ground shaking
-  all the time. None was wrong. The version before this one failed the same tests in almost every stage.
-- **Every move.** Rip, parry, Overdrive, cover fire, all eight weapon links and the end of every giant: 30 of 30 do what they should.
-- **Whole games.** A bot played six games from the title to an ending, with normal damage. Normal took it 14 to 18 minutes and 0 to 3 deaths, Hard 19
-  and 20 minutes with 5 and 7 deaths.
-- **First try, three each.** On Normal the bot won 21 of 21 fights against giants and 18 of 21 stages; on Hard 19 of 21 fights and 5 of 21 stages. The last
-  four stages on Hard were never won at the first try.
-- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 4 in 1000 over all, at most 14 in 1000 in the last stage.
+- **Every picture.** 163,000 pictures from every stage and giant were compared with what they should be, on Normal and Hard: every point of the ground
+  with the map, and every tile and place of every figure, blast and badge with the art on the cartridge. More than a fifth of them with the ground shaking
+  all the time. None was wrong.
+- **Every move.** Every gun crosses the screen and hits, every badge does what it says, each kind of soldier in all seven stages, rip, parry, Overdrive, all eight weapon
+  links, the lives and the end of every giant: 57 of 57 do what they should.
+- **Whole games.** A bot played six games from the title to an ending, with normal damage. It took 11 to 14 minutes each, on Normal and on Hard, and none had a game over.
+- **First try, three each.** Every stage and every giant three times on Normal and three times on Hard: the bot won all 84. On Normal a stage cost it four hits on average, on Hard
+  eight. In the version before this one it won 5 of 21 stages on Hard.
+- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 2 in 1000 on Normal, 3 to 4 in 1000 on Hard.
 - **Two consoles.** Twelve linked games, crystals up to 100 ppm apart: both sides stayed the same at every step that was compared.
 - **Saves.** The power was cut at each byte of a save: the old or the new game was always there.
 - **The Chromatic's core.** The opening of every stage and giant: nothing was drawn at a moment when the console would drop it.
 
-What a bot can't say is whether it is fun. If something feels unfair, please open an issue.
+What a bot can't say is whether it is fun, and it never gets nervous: a person will be hit more often. If something feels unfair, please open an issue.
 
 ## Building
 
@@ -141,10 +176,10 @@ The tests need the SameBoy core as a library: `test/sameboy_core/build.sh <SameB
 
 | Script | What it does |
 |---|---|
-| `test/all.sh` | everything below except the last one, one after the other |
-| `test/moves.py` | every move and every giant's end, one at a time: does it do what it should? |
+| `test/all.sh` | everything below except the last one |
+| `test/moves.py` | every move, every gun, every kind of soldier and every giant's end, one at a time: does it do what it should? |
 | `test/ground.py` | compares every point of the ground on the screen with the map, picture by picture; `SHAKE=1` lets the ground shake all the time |
-| `test/figures.py` | compares every soldier, alien, blast and badge with its art on the cartridge, picture by picture |
+| `test/figures.py` | compares every figure, blast and badge with its art on the cartridge, picture by picture |
 | `test/camp.sh` | six whole games at once |
 | `test/war.py` | stages and giants, many at a time |
 | `test/flow.py` | hurries through every mode and looks at every screen |

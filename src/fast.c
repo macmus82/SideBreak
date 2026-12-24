@@ -26,7 +26,7 @@ void adv1(void) __naked NONBANKED {
   __endasm;
 }
 
-/* the soldiers' bullets. Leaves in ev: 1 out of time, 2 wall, 0x80+n alien n. Outside the screen they are gone, except the saw, which comes back */
+/* the soldiers' bullets. Leaves in ev: 1 out of time, 2 wall, 0x80+n alien n. Outside the screen they are gone, except the grenade, which comes back */
 void bullets_fly(void) __naked NONBANKED {
   __asm
     xor a
@@ -720,14 +720,18 @@ void bullets_draw(void) __naked NONBANKED {
     srl a
     ld (_on), a
     ret
-5$:                        ; a wide one: two pieces, the second mirrored or the next picture
+5$:                        ; a wide one: two pieces, turned over the right one comes first
     and a, #0xEF
     ldh (0xC5), a
+    and a, #0x20
+    swap a
+    ld h, a                ; 2 or 0
     ldh a, (0xC6)
     sub a, #4
     ld (de), a
     inc e
     ldh a, (0xC4)
+    add a, h
     ld (de), a
     inc e
     ldh a, (0xC5)
@@ -735,7 +739,7 @@ void bullets_draw(void) __naked NONBANKED {
     inc e
     ld a, e
     cp a, #160
-    jr nc, 2$
+    jr nc, 6$
     ldh a, (0xC7)
     ld (de), a
     inc e
@@ -744,22 +748,15 @@ void bullets_draw(void) __naked NONBANKED {
     ld (de), a
     inc e
     ldh a, (0xC4)
-    cp a, #120
-    jr nc, 6$
     add a, #2
+    sub a, h
     ld (de), a
     inc e
     ldh a, (0xC5)
     ld (de), a
     inc e
-    jr 2$
 6$:
-    ld (de), a
-    inc e
-    ldh a, (0xC5)
-    xor a, #0x20
-    ld (de), a
-    inc e
+    ld h, #0xC6
     jr 2$
   __endasm;
 }

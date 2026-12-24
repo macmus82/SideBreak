@@ -1,7 +1,7 @@
 #pragma once
 /* screens and the cartridge's memory (src/ui.c) */
 #define N_BOON 10
-enum { BN_HP, BN_DMG, BN_COOL, BN_LEECH, BN_SKY, BN_AIR, BN_FIND, BN_MARK, BN_SAFE, BN_LAST };      /* what the soldiers can be given on the way */
+enum { BN_HP, BN_DMG, BN_RATE, BN_LEECH, BN_SKY, BN_AIR, BN_FIND, BN_LIFE, BN_SAFE, BN_LAST };      /* what the soldiers can be given on the way */
 extern u8 boon[N_BOON];
 typedef struct { u8 magic, seq, stage, seg, diff, wpn[2], hpmax[2], cur, marks[8], boon[N_BOON]; u16 cores, owned, secs, kills; u32 score; u8 deaths; u8 sum[2]; } save_t;      /* stage: the next one, from 1; 0: no game */
 typedef struct { u8 magic, seq, opt, ends, open, logs; u16 run[2], rush[2]; u32 best; u8 rank[2][7]; u8 sum[2]; } rec_t;      /* open: how many stages have been seen; rank: 0 none, 1 C .. 4 S */

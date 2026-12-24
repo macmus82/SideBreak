@@ -3,7 +3,9 @@ Each case plays the real stage, waits for (or prepares) the situation, presses t
 import sys
 from concurrent.futures import ProcessPoolExecutor as Pool
 from gb import *
-W = 'RIFLE BREACH DRAGON ARC LONG RIPSAW SWARM FROST'.split()
+W = 'RIFLE SPREAD FIRE MACHINE LASER CRUSHER HOMING GRENADE'.split()
+K = {k: i+1 for i, k in enumerate('mite hound spitter ram snapper eel wasp leaper husk stalker bloomer puffer slag borer guard shielder drone priest brute sapper nest turret capsule eyebud runner sniper gren commando jet heavy'.split())}
+GUNNERS = [K[k] for k in 'guard sniper gren jet'.split()]
 
 
 def begin(stage=0, boss=0, god=1, seg=0, w0=0, w1=1):
@@ -24,21 +26,26 @@ def pic(g, L, every=2):
     L.append(g.shot())
 
 
-def rip(kind):
-    g, b = begin(1 if kind < 4 else 4, seg=0); i = wait_alien(g, b, (kind,)); L = []; g.hold(()); c = g.get('cur')
+def rip(kind, stage, seg):
+    """a big one that staggers is finished by hand"""
+    g, b = begin(stage, seg=seg); i = wait_alien(g, b, (K[kind],), 6000); L = []; g.hold(()); c = g.get('cur')
     for j in aliens(g):
         if j != i: g.set('en', 1, j, 'hp')
-    g.set('en', 98, i, 'stun'); g.set('en', 5, i, 'hp'); g.set('stag_t', 90); g.set('pl', 200, c, 'heat'); r0, k0, c0 = g.get('rips'), g.get('kills'), g.get('charge'); g.run(5); pic(g, L); a = 0
+    for _ in range(400):                                     # walk up to it, as a player would
+        d = (g.get('en', i, 'x')-g.get('pl', c, 'x')) >> 8; d = (d+128 & 255)-128
+        if abs(d) < 40 and g.get('pl', c, 'act') == 0: break
+        g.set('en', 60, i, 'hp'); g.run(1, 'r' if d > 0 else 'l')
+    g.set('en', 98, i, 'stun'); g.set('en', 5, i, 'hp'); g.set('stag_t', 90); r0, k0, c0 = g.get('rips'), g.get('kills'), g.get('charge'); g.run(5); pic(g, L); a = 0
     g.run(2, 'b'); pic(g, L)
     for n in range(40):
         g.run(1, ()); a = max(a, g.get('pl', c, 'act') == 6 or g.get('rips') > r0)
         if n % 4 == 0: pic(g, L)
-    ok = a and g.get('rips') == r0+1 and g.get('kills') > k0 and g.get('pl', c, 'heat') < 60
-    return ok, dict(leapt=a, rips=g.get('rips'), kills=g.get('kills')-k0, heat=g.get('pl', c, 'heat'), charge=(c0, g.get('charge')), combo=g.get('combo')), L, g
+    ok = a and g.get('rips') == r0+1 and g.get('kills') > k0
+    return ok, dict(leapt=a, rips=g.get('rips'), kills=g.get('kills')-k0, charge=(c0, g.get('charge')), combo=g.get('combo')), L, g
 def stagger():
-    """shots alone make them stagger, and one that is left alone gets up again"""
-    g, b = begin(1, w1=0); L = []; seen = up = 0
-    for _ in range(7000):
+    """shots alone make a big one stagger, and when it is left alone it gets up again"""
+    g, b = begin(5, seg=9, w1=0); L = []; seen = up = 0
+    for _ in range(9000):
         g.hold(b.think()-{'e'}); g.run(1); s = [i for i in aliens(g) if g.get('en', i, 'stun') > 8 and g.get('en', i, 'kind') < 100]
         if s:
             seen += 1; i = s[0]; k, h = g.get('en', i, 'kind'), g.get('en', i, 'hp'); g.hold(()); pic(g, L)
@@ -54,7 +61,7 @@ def parry():
     for f in range(12000):                                     # where many of them shoot; another place after a while
         if f % 3000 == 0: g, b = begin((4, 2, 7, 6)[f//3000])
         g.hold(b.think()-{'e'}); g.run(1); c = g.get('cur'); x, y, d = g.get('pl', c, 'x') >> 8, (g.get('pl', c, 'y') >> 8)-13, g.get('pl', c, 'dir')
-        if g.get('pl', c, 'act') or g.get('pl', c, 'jam') or 'b' in g.held: continue
+        if g.get('pl', c, 'act') or 'b' in g.held: continue
         for i in range(32):
             if g.get('sh', i, 'k') in (1, 2, 3) and abs((g.get('sh', i, 'x') >> 8)-(x+(-13 if d else 13))) < 11 and abs((g.get('sh', i, 'y') >> 8)-y) < 12:
                 p0 = g.get('parries'); g.hold(()); g.run(1); pic(g, L); g.run(2, 'b'); tries += 1
@@ -76,28 +83,83 @@ def fever():
     while g.get('combo') < 15 and n < 3000: g.hold(b.think()-{'e'}); g.run(1); g.set('combo', max(14, g.get('combo'))); g.set('combo_t', max(g.get('combo_t'), 100)); n += 1
     g.run(14); on = g.get('fever'); c = g.get('cur'); hot = 0
     for n in range(150):
-        g.run(1, 'rb'); g.set('combo_t', max(g.get('combo_t'), 60)); hot = max(hot, g.get('pl', g.get('cur'), 'heat'))
+        g.run(1, 'rb'); g.set('combo_t', max(g.get('combo_t'), 60)); hot = max(hot, g.get('pl', g.get('cur'), 'cool')) if g.get('pl', g.get('cur'), 'hot') and n > 12 else hot
         if n % 15 == 0: pic(g, L)
-    g.hold(()); g.set('combo_t', 1); g.run(6); off = not g.get('fever'); return on and off and hot < 40, dict(on=on, off=off, heat=hot), L, g
+    g.hold(()); g.set('combo_t', 1); g.run(6); off = not g.get('fever'); return on and off and 0 < hot < 7, dict(on=on, off=off, steps_between_shots=hot), L, g
 def link(w):
-    """what the partner's weapon w does to a rifle (to the breach gun when it is the rifle's turn)"""
-    g, b = begin(1, w0=0, w1=w, seg=0); L = []; seen = {}; c = g.get('cur')
+    """what the partner's weapon w does to a rifle"""
+    g, b = begin(1, w0=0, w1=w, seg=0); L = []; seen = {}; c = g.get('cur'); gone = 0
     for n in range(2600):
-        g.hold(b.think()-{'e'}); g.run(1); g.set('pl', 0, c, 'heat')
+        g.hold(b.think()-{'e'}); g.run(1); g.set('pl', 0, c, 'wpn'); g.set('pl', 0, c, 'rapid'); g.set('combo', 0)
         if g.get('cur') != c: break
+        if g.get('pl', c, 'cool') and not g.get('pl', c, 'hot'): seen['between'] = max(seen.get('between', 0), g.get('pl', c, 'cool'))
         for i in range(12):
-            if g.get('en', i, 'kind') in (0, 200): continue
-            for f in ('burn', 'cold'):
-                if g.get('en', i, f): seen[f] = seen.get(f, 0)+1
+            if g.get('en', i, 'kind') not in (0, 200) and g.get('en', i, 'burn'): seen['burn'] = 1
         for i in range(16):
             k = g.get('bu', i, 'k')
-            if k == 6: seen['rocket'] = 1
-            if k == 2: seen['pellet'] = 1
-            if k == 1 and g.get('bu', i, 'last') == 254: seen['bounced'] = seen.get('bounced', 0)+1
+            if k in (2, 5, 7): seen[{2: 'pellet', 5: 'rocket', 7: 'grenade'}[k]] = 1
             if k == 1 and g.get('bu', i, 'hits'): seen['pierce'] = 1
-        if any(g.get('fx', i, 'k') == 7 for i in range(14)): seen['zap'] = 1
+        if any(g.get('fx', i, 'k') == 7 and g.get('fx', i, 't') == 12 for i in range(14)) and not gone: seen['burst'] = 1          # a burst that isn't the puff of a fallen soldier
+        gone = any(g.get('en', i, 'kind') and g.get('en', i, 'st') == 249 and g.get('en', i, 't') < 5 for i in range(12))
         if n % 200 == 0: pic(g, L)
-    seen['shots'] = g.get('pl', c, 'shots'); want = ('shots', 'pellet', 'burn', 'zap', 'pierce', 'bounced', 'rocket', 'cold')[w]; return want in seen, seen, L, g
+    seen['shots'] = g.get('pl', c, 'shots'); want = ('', 'pellet', 'burn', '', 'pierce', 'burst', 'rocket', 'grenade')[w]; return want in seen if want else seen.get('between') == 7, seen, L, g
+def gun(w, mk=0):
+    """hold B with weapon w: shots of the right kind fly right across the screen, never stop coming, and somebody falls"""
+    g, b = begin(1, w0=w, w1=0); L = []; c = g.get('cur'); g.set('pl', mk, c, 'mk'); far = 0; kinds = set(); k0 = g.get('kills'); born = {}; gap = quiet = 0
+    for n in range(500):
+        g.run(1, 'b' if n < 420 else 'rb'); live = 0; g.set('pl', w, c, 'wpn')
+        for i in range(16):
+            k = g.get('bu', i, 'k')
+            if k:
+                live = 1; x = g.get('bu', i, 'x') >> 8; t = g.get('bu', i, 't'); o = born.get(i)
+                if o is None or o[0] != k or t > o[2]: born[i] = (k, x, t)
+                else: born[i] = (k, o[1], t); far = max(far, abs((x-o[1]+128 & 255)-128))
+                kinds.add(k)
+            else: born.pop(i, None)
+        quiet = 0 if live else quiet+1; gap = max(gap, quiet)
+        if n % 14 == 0: pic(g, L)
+    want = (1, 2, 4, 1, 3, 6, 5, 7)[w]; return want in kinds and far > 90 and g.get('kills') > k0 and gap < 40, dict(kinds=sorted(kinds), furthest=far, kills=g.get('kills')-k0, longest_pause=gap), L, g
+def lives(n):
+    """both down: they get up where they are while there are lives left, then it is over"""
+    g, b = begin(1, god=0); L = []; g.set('lives', n); up = 0; cams = []
+    for k in range(n+1):
+        for i in (0, 1): g.set('pl', 0, i, 'hp'); g.set('pl', 10, i, 'act'); g.set('pl', 0, i, 't')
+        for f in range(90):
+            g.run(1, ())
+            if f % 15 == 0: pic(g, L)
+            if g.get('gst') == 5: return up == n, dict(got_up=up, over_after=k), L, g
+        up += g.get('pl', g.get('cur'), 'hp') == g.get('pl', g.get('cur'), 'hpmax') and g.get('lives') == n-k-1 and g.get('pl', g.get('cur'), 'act') < 6 and g.get('pl', g.get('cur'), 'inv') > 20
+    return False, dict(got_up=up, gst=g.get('gst')), L, g
+def badge(a):
+    """9: rapid fire, 10: the barrier, 11: one more life. Dropped on the soldier's head"""
+    g, b = begin(1, god=0, seg=4); L = []; c = g.get('cur'); l0 = g.get('lives'); cool = {0: 0, 1: 0}; hurts = g.get('hurts'); k0 = g.get('kills'); held = 0
+    for n in range(420):
+        g.run(1, 'b' if a == 9 else 'r')
+        if a == 9: cool[n > 200] = max(cool[n > 200], g.get('pl', c, 'cool'))
+        if n == (100 if a == 9 else 4):
+            for f, v in dict(x=(g.get('pl', c, 'x') >> 8), y=(g.get('pl', c, 'y') >> 8)-10, t=255, a=a, vy=0, cell=255, sent=0, k=6).items(): g.set('it', v & 255, 0, f)
+            g.set('it_n', g.get('it_n')+1)
+        held += g.get('pl', c, 'shield') > 0
+        if n % 20 == 0: pic(g, L)
+    ok = cool[1] < cool[0] if a == 9 else held > 380 and g.get('hurts') == hurts and g.get('kills') > k0 if a == 10 else g.get('lives') == l0+1
+    return ok, dict(steps_between_shots=cool, barrier=held, hurts=g.get('hurts')-hurts, ran_over=g.get('kills')-k0, lives=(l0, g.get('lives'))), L, g
+def troops(stage):
+    """every kind of soldier in a stage does what he is there for: shows his pictures, shoots, falls back when hit and is gone a moment later"""
+    pics = {}; fell = {}; long_ = 0; there = {}; shots = 0; L = []; age = {}
+    for seg in (0, 4, 8):
+        g, b = begin(stage, seg=seg)
+        for n in range(2000):
+            g.hold(b.think()-{'e'}); g.run(1)
+            if g.get('gst') == 7: break
+            for i in range(12):
+                k = g.get('en', i, 'kind')
+                if k in (0, 200) or not (k >= K['runner'] or k in (K['guard'], K['shielder'])): age.pop(i, 0); continue
+                pics.setdefault(k, set()).add(g.get('en', i, 'shown')); there[k] = there.get(k, 0)+1
+                if g.get('en', i, 'st') == 249: fell[k] = fell.get(k, 0)+(i not in age); age[i] = age.get(i, 0)+(not g.get('stop_t') and not g.get('slow_t')); long_ = max(long_, age[i])
+                else: age.pop(i, 0)
+            if n % 150 == 0: pic(g, L)
+    N = {v: k for k, v in K.items()}; need = dict(runner=6, guard=4, sniper=4, gren=4, commando=12, jet=5, heavy=9, shielder=9); few = {N[k]: len(v-{255}) for k, v in pics.items() if len(v-{255}) < need[N[k]] and there[k] > 700}
+    return not few and long_ < 40 and len(fell) >= 4, dict(too_few=few, pictures={N[k]: len(v-{255}) for k, v in pics.items()}, fell={N[k]: v for k, v in fell.items()}, longest=long_), L, g
 def giant(n):
     """stunned, then ripped: how often does a leap reach it from where the bot happens to stand?"""
     g, b = begin(0, n); L = []; hit = miss = opened = 0
@@ -136,14 +198,14 @@ def drop():
             q = next((i for i in range(6) if not g.get('it', i, 'k')), None); c = next((i for i in range(0, 39) if not g.get('cells', i) and not g.get('cells', i+1)), None)
             if q is not None and c is not None:
                 for i in (0, 1): g.set('cells', 1, c+i)
-                for f, v in dict(x=g.get('camx')+90 & 255, y=60, t=255, a=k//60 % 8, vy=224, cell=c, sent=0, k=6).items(): g.set('it', v, q, f)
+                for f, v in dict(x=g.get('camx')+90 & 255, y=60, t=255, a=(0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11)[k//60 % 11], vy=224, cell=c, sent=0, k=6).items(): g.set('it', v, q, f)
                 g.set('it_n', g.get('it_n')+1)
         g.hold(b.think()); g.run(1); w = E.look(True); shown += any(g.get('it', i, 'k') == 6 for i in range(6))
         if w: wrong += 1; pic(g, L, 1); print(k, w) if wrong < 5 else 0
     return shown > 500 and not wrong, dict(pictures=shown, wrong=wrong), L, g
 
 
-CASES = {**{f'rip{k}': (rip, k) for k in (2, 3, 15)}, 'stagger': (stagger,), 'parry': (parry,), 'cover': (cover,), 'fever': (fever,), **{'link-'+W[w].lower(): (link, w) for w in range(8)}, **{f'giant{n}': (giant, n) for n in range(1, 8)}, **{f'dead{n}': (dead, n) for n in range(1, 8)}, 'drop': (drop,)}
+CASES = {'rip-heavy': (rip, 'heavy', 5, 9), 'rip-brute': (rip, 'brute', 5, 7), 'stagger': (stagger,), 'parry': (parry,), 'cover': (cover,), 'fever': (fever,), **{'link-'+W[w].lower(): (link, w) for w in range(8)}, **{'gun-'+W[w].lower(): (gun, w) for w in range(8)}, **{'better-'+W[w].lower(): (gun, w, 2) for w in range(8)}, 'lives0': (lives, 0), 'lives2': (lives, 2), 'rapid': (badge, 9), 'barrier': (badge, 10), 'one-up': (badge, 11), **{f'troops{n}': (troops, n) for n in range(1, 8)}, **{f'giant{n}': (giant, n) for n in range(1, 8)}, **{f'dead{n}': (dead, n) for n in range(1, 8)}, 'drop': (drop,)}
 def one(a):
     n, out = a; f, *q = CASES[n]
     try: ok, what, L, g = f(*q)

@@ -2,7 +2,7 @@
 from concurrent.futures import ProcessPoolExecutor
 import hive as A, spr
 from pack import cached
-SRC = ['rt.py', 'hive.py', 'spr.py', 'gen_hive.py']
+SRC = ['rt.py', 'hive.py', 'troops.py', 'soldiers.py', 'spr.py', 'gen_hive.py']
 def slot(k): c, r = A.KINDS[k][1:3]; n = c*r*32; return next(s for s in (32, 64, 128, 256, 512) if s >= n)
 def one(a): k, q = a; c, r = A.KINDS[k][1:3]; return spr.grid(A.shot(k, *q), c, r)
 def job(k): return cached('hive-'+k, SRC, lambda k: [one((k, q)) for q in A.poses(k)], k)

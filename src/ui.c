@@ -56,7 +56,7 @@ FN void options(void) {
 }
 void ui_log(u8 n) BANKED { picture(PIC_LOG); clear(12, 6); bold(4, 12, "LOG   OF 7", TXT); tm_[(12 << 5)+8] = 228+n; lit_(); sfx(S_EVID); page(log_t[n], 13); dark_(); }
 /* the medals: which ones, and how to get the one that is pointed at */
-static const char *const md_t[N_MEDAL] = { "Tap B at an alien\nthat staggers.", "Rip 25 aliens in\none stage.", "A chain of 15\nkills.", "A chain of 40\nkills.", "Parry 10 times in\none stage.", "A stage without\none hit.", "Rip a giant that\nis stunned.", "Rank S in any\nstage.", "Do what a contract\nasks for.", "Own all eight\nweapons.", "A stage with two\nconsoles.", "Endless run:\nfive legs.", "Endless run:\nten legs.", "Boss rush:\nall seven giants.", "Get out of the\nsecond hive.", "Get out of there\non Hard." };
+static const char *const md_t[N_MEDAL] = { "Tap B at a big one\nthat staggers.", "Rip 5 big ones in\none stage.", "A chain of 15\nkills.", "A chain of 40\nkills.", "Parry 10 times in\none stage.", "A stage without\none hit.", "Rip a giant that\nis stunned.", "Rank S in any\nstage.", "Do what a contract\nasks for.", "Own all eight\nweapons.", "A stage with two\nconsoles.", "Endless run:\nfive legs.", "Endless run:\nten legs.", "Boss rush:\nall seven giants.", "Get out of the\nsecond hive.", "Get out of there\non Hard." };
 FN void medals_(void) {
   static const u16 ic[4] = { 0x0C41, 0x3DA4, 0x1E9F, 0x6FBF }; u8 i, k; char w[12]; plain(); memcpy(want+4, ic, 8); vq(B_ICONS, A_ICONS+640, 0x8800, 8); now_();
   bold(0, 0, "MEDALS", TXT); numr(17, 0, medals(), TXT); print(17, 0, "/16", TXT); rule(1); rule(10); rule(15); print(0, 16, "Each: 2 more cores", TXT); print(0, 17, "to begin a game with", TXT);
