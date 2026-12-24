@@ -3,7 +3,7 @@
 #include "snd.h"
 #include "ui.h"
 /* One stage after another. */
-u8 gmode, depth, deaths, s_deaths, hurts, top_combo, s_logs, mission; u16 secs, skipped; u8 boon[N_BOON]; static u8 frac_, song_;
+u8 gmode, depth, deaths, s_deaths, hurts, top_combo, s_logs, mission; u16 secs, skipped; u8 boon[N_BOON]; static u8 frac_, song_, kept_;
 FN void mus_go(void) { song(song_); }
 u8 dbg_stage, dbg_seg, dbg_boss, dbg_god;                    /* tests write here */
 #ifdef PROF
@@ -22,6 +22,7 @@ FN void game_step(void) {
   soldiers_step(); bullets_step(); aliens_step(); shots_step(); storm_step(); items_step(); if (bo_on) boss_step(); level_step();
   if (dbg_god) { pl[0].hp = pl[0].hpmax; pl[1].hp = pl[1].hpmax; }
 }
+FN void keep(void) { u8 i; for (i = 0; i != 2; i++) { sv.wpn[i] = pl[i].wpn; sv.hpmax[i] = pl[i].hpmax; } sv.cur = cur; memcpy(sv.marks, marks, 8); memcpy(sv.boon, boon, N_BOON); sv.cores = cores; sv.owned = owned; sv.secs = secs; sv.kills = kills; sv.score = score; sv.diff = diff; sv.deaths = deaths; rec.logs |= logs; }
 /* One step of the game for each frame. While there is time to spare, a step begins at the blank, so that a press is seen as soon as
    possible. In a crowd (sc: lines a step takes, dc: drawing it) it begins as soon as the last picture is done and only the drawing waits
    for the blank: what one step leaves over helps the next. When that isn't enough either, the last picture stays for one frame more (two
@@ -38,6 +39,7 @@ FN u8 run(void) {
     else { held = 0; if (g == 255) { due = frames+1; g = spent(); } draw(); e = spent(); PG(2, e); if (e == 255) { if (dc < 80) dc += 3; } else { e -= g; dc = (u8)((dc+e+1) >> 1); } hud_step(); post(); }
     due++; if (++frac_ == 60) { frac_ = 0; secs++; }
     if ((hit[0] | (co ? hit[1] : 0)) & J_START) { if (gst != G_WIN && ui_pause()) return G_QUIT; hud_new = 1; }
+    if (chk_seg != kept_) { kept_ = chk_seg; if (chk_seg && !mission && !depth && !bo_on) { sv.seg = chk_seg; keep(); save_game(); } }     /* a checkpoint counts even when the power goes a moment later */
     if (gst == G_DEAD || lk_why) return G_DEAD;
     if (gst == G_WIN) { if (!won) { won = 1; song(M_CLEAR); say(Y_CLEAR, 200); } if (++won == 170) return G_WIN; }
     if (gst == G_EXIT) { u8 v = up_ ? SCRY(PYH(pl+lead)) : SCRX(PXH(pl+lead)); if (up_ ? v < 48 : v > 142 && v < 200) return G_EXIT; }
@@ -47,14 +49,13 @@ FN void ready_(void) { hud_init(); light(0); mus_go(); fade_in(); due = frames+1
 FN void stage_in(u8 seg) { level_begin(seg); soldiers_init(); soldiers_place(camx+36, 96); ready_(); }
 FN void heal(u8 n) { u8 i; for (i = 0; i != 2; i++) { pl[i].hp = pl[i].hp+n > pl[i].hpmax ? pl[i].hpmax : pl[i].hp+n; pl[i].mk = marks[pl[i].wpn] > pl[i].mk ? marks[pl[i].wpn] : pl[i].mk; } }
 FN u8 duel(u8 n) { u8 r; stage = n; song_ = n == 6 ? M_FINAL : n & 1 ? M_BOSS2 : M_BOSS1; boss_start(n); soldiers_init(); soldiers_place(30, 96); ready_(); r = run(); fade_out(); bo_on = 0; boss_bar = 0; song(0); return r; }
-FN void keep(void) { u8 i; for (i = 0; i != 2; i++) { sv.wpn[i] = pl[i].wpn; sv.hpmax[i] = pl[i].hpmax; } sv.cur = cur; memcpy(sv.marks, marks, 8); memcpy(sv.boon, boon, N_BOON); sv.cores = cores; sv.owned = owned; sv.secs = secs; sv.kills = kills; sv.score = score; sv.diff = diff; sv.deaths = deaths; rec.logs |= logs; }
 /* a stage and its giant, as often as it takes. 1: done, 0: given up */
 FN u8 stage_go(u8 n, u8 seg) {
   u8 r;
   while (1) {
-    sv.seg = seg;
+    sv.seg = seg; if (seg == DOOR && !mission) { keep(); save_game(); }
     if (seg != DOOR) {
-      stage_load(n); song_ = stages[n].song; say(Y_STAGE1+n, 150); stage_in(seg); r = run(); fade_out(); song(0);
+      stage_load(n); song_ = stages[n].song; say(Y_STAGE1+n, 150); stage_in(seg); chk_seg = kept_ = seg; r = run(); fade_out(); song(0);
       if (r == G_EXIT) { seg = DOOR; heal(2); continue; } seg = chk_seg; sv.seg = seg;
     } else { r = duel(n); if (r == G_WIN) return 1; }
     if (r == G_QUIT) return 0;

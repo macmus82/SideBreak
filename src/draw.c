@@ -119,7 +119,7 @@ void hud_init(void) BANKED {
   while (vq_left < 60) frame(); vq(ART(HUD), 0x8481, 50); frame(); vq(ART(HUD)+50*16, 0x87A1, 6); vq(ART(HUDAT), 0x9C01, 4); frame();
   hud_go = 1; frame(); wy = 128; msg_t = 0; last_h = last_c = 255; hud_new = 1; face_now = 255;
 }
-static const char words[][12] = { "", "LANDFALL", "SITE 13", "THE FLUE", "NIGHT TRAIN", "COLD STORE", "SECOND HIVE", "THE HEART", "GATEKEEPER", "BULWARK", "BROODMOTHER", "RAILWORM", "PALE BRUTE", "THE CHOIR", "THE QUEEN", "HOLD OUT", "CLEAR!", "GO GO GO!", "CAPTAIN!", "CHECKPOINT", "PATCHED UP", "STRONGER!", "LOG FOUND", "HIVE CORES", "B ON BLUE!", "PERFECT!", "SKYFIRE!", "SEL SKYFIRE", "LINK LOST", "RUN!",
+static const char words[][12] = { "", "LANDFALL", "SITE 13", "THE FLUE", "NIGHT TRAIN", "COLD STORE", "SECOND HIVE", "THE HEART", "GATEKEEPER", "BULWARK", "BROODMOTHER", "RAILWORM", "PALE BRUTE", "THE CHOIR", "THE QUEEN", "HOLD OUT", "CLEAR!", "GO GO GO!", "CAPTAIN!", "CHECKPOINT", "PATCHED UP", "STRONGER!", "LOG FOUND", "HIVE CORES", "B ON BLUE!", "PERFECT!", "SKYFIRE!", "TAP SELECT", "LINK LOST", "RUN!",
   "RIFLE!", "BREACH GUN!", "DRAGON!", "ARC ROD!", "LONGBOLT!", "RIPSAW!", "SWARM!", "FROST GUN!", "HOLD B FIRE", "A JUMP", "A IN AIR", "DN-A SLIDE", "SEL PARTNER", "B UP CLOSE", "CUTS THEM", "NEAR MISSES", "FILL METER", "HOLD SEL", "ACID RISES!",
   "FAN FIRE", "IRON WHEEL", "TRACER RAIN", "FLAK CLOUD", "BROOD RING", "NEEDLES", "LAST TRAIN", "BLACK RAIL", "WHITEOUT", "ICEFALL", "OLD SONG", "ECHOES", "HER VOICE", "SILENCE" };
 void say(u8 n, u8 t) BANKED { u8 i; const char *s = words[n]; for (i = 0; i != 12; i++) msg[i] = *s ? glyph(*s++) : HT; msg_t = t; hud_new = 1; }

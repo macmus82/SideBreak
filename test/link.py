@@ -88,7 +88,8 @@ while f < N:
 print(f'{mode} seed {seed} ppm {ppm}: {len(rooms)} places {sorted(rooms, key=str)[:9]}, {menus} looks at screens, kills {w(a, "kills")}, compared {cmp_} steps ({alone_} on one side only), {diff} differ, damaged bytes {a.get("lk_bad")} {b.get("lk_bad")}, speed {100*gf//max(vf, 1)}%', 'lost' if lost else '')
 if diff: fail('the two games differ')
 if cmp_ < .4*f: fail(f'only {cmp_} of {f} steps compared')
-if ended: fail('the link ended')
+if ended and (a.get('lk_why') or b.get('lk_why')): fail('the link was lost')
+elif ended: print('both fell and the game was over: back to the title')
 if lost:                                                     # each one must be able to go on alone
     both(260, '', ''); pair()
     if a.get('co') or b.get('co') or a.get('lk_on') or b.get('lk_on'): fail('still believes in the cable')

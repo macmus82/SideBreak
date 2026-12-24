@@ -1,4 +1,4 @@
-"""Makes everything that is not code. SB_SKIP=story,b1,s2 leaves parts out while they are being worked on."""
+"""Makes everything that is not code. SB_SKIP=story,s2 leaves parts out while they are being worked on."""
 import os
 from pack import Pack, GEN
 import gen_level, gen_soldiers, gen_hive, fxsheet, soldiers, hive, gen_ui, boom, beam

@@ -19,8 +19,6 @@ FILMS = {n: [(w.split('*')[0], int(w.split('*')[1])) for w in t.split()] for n, 
     4: 'idle*4 wind*1 bite*2 spit*2 stun*2 die*3', 5: 'idle*2 walk*6 wind*1 punch*2 crouch*1 jump*1 land*1 throw*2 stun*2 die*3', 6: 'idle*3 left*1 mid*1 right*1 all*2 hurt*1 die*3', 7: 'idle*4 raise*2 cast*2 swoop*2 scream*2 stun*2 die*4'}.items()}      # what src/boss.c counts on
 W_ = quant.W; NPARTS = 4; JOBS = int(os.environ.get('JOBS', 5))
 def mod(n): return importlib.import_module(f'b{n}')
-SKIP = os.environ.get('SB_SKIP', '').split(',')
-def here(): return [n for n in range(1, 8) if os.path.exists(os.path.join(ROOT, 'tools', f'b{n}.py')) and f'b{n}' not in SKIP]
 def frame(n, i): f, k, p = mod(n).frame(i); return np.asarray(f, np.float32), np.asarray(k, bool), [tuple(int(round(v)) for v in q) for q in p]
 def _frame(a): n, i = a; return cached(f'giant{n}', ['rt.py', 'giant.py', 'paint.py', f'b{n}.py'], frame, n, i)
 def fit(T, npal, bg, seed, it=14):
@@ -59,14 +57,12 @@ def make(n):
     return dict(PAL=PAL, arena=(ia, oa), film=out, parts=[p for *_, p in F])
 def get(n): m = mod(n); return cached(f'boss{n}', ['rt.py', 'giant.py', 'paint.py', 'quant.py', 'gen_boss.py', f'b{n}.py'], make, n)
 def build(pk):
-    rows = []; have = here(); done = {}
+    rows = []
     for n in range(1, 8):
         k = 0
         for f, c in FILMS[n]: pk.define(f'B{n}_{f.upper()}', k); k += c
-        q = n if n in have else 0                               # not made yet: the sketch stands in
-        if q: assert [f for f, _ in mod(n).FILM] == [f for f, c in FILMS[n] for _ in range(c)], f'b{n}: the film is not what the game counts on'
-        if q in done: rows.append(done[q]); continue
-        m = mod(q); D = get(q); w, h = m.W, m.H; g, _ = plans.grid(m.PLAN); g = CM[g[:, :20]].astype(np.uint8); g[:13] *= not m.ROAM; ia, oa = D['arena']; pb, pa = pk.add('_bpal', pals(D['PAL'])); film = b''; WI = np.array([c if c < 20 else 19 if c < 26 else 0 for c in range(32)])
+        assert [f for f, _ in mod(n).FILM] == [f for f, c in FILMS[n] for _ in range(c)], f'b{n}: the film is not what the game counts on'
+        m = mod(n); D = get(n); w, h = m.W, m.H; g, _ = plans.grid(m.PLAN); g = CM[g[:, :20]].astype(np.uint8); g[:13] *= not m.ROAM; ia, oa = D['arena']; pb, pa = pk.add('_bpal', pals(D['PAL'])); film = b''; WI = np.array([c if c < 20 else 19 if c < 26 else 0 for c in range(32)])
         # the place: its tiles from number 1 on, its walls, its map. For one that goes about: seven rows for the second map (ceiling, floor), else all of it but the giant's own cells
         oa = oa.reshape(16, 20); num = np.zeros((16, 20), int); use = np.zeros((16, 20), bool)
         if m.ROAM: use[:2] = use[13:] = True
@@ -85,7 +81,7 @@ def build(pk):
                     else: R = range(m.AT[1], m.AT[1]+h); tt = num[R][:, WI]; aa_ = oa[R][:, WI].copy(); tt[:, m.AT[0]:m.AT[0]+w] = t; aa_[:, m.AT[0]:m.AT[0]+w] = a; tt[:, 20:26] = tt[:, 19:20]; aa_[:, 20:26] = aa_[:, 19:20]; tt[:, 26:] = tt[:, :1]; aa_[:, 26:] = aa_[:, :1]
                     hd += two(tt, aa_)
             b, a = pk.add('_bfilm', hd); film += bytes((b, a & 255, a >> 8, int((~blank).sum())))
-        fb, fa = pk.add('_bidx', film); done[q] = f'{{{pb},(const u8*){pa},{ab},(const u8*){aa},{int(use.sum())},{cb},(const u8*){ca},{fb},(const u8*){fa},{w},{h},{m.AT[0]},{m.AT[1]},{int(m.ROAM)},{len(m.FILM)}}}'; rows.append(done[q])
+        fb, fa = pk.add('_bidx', film); rows.append(f'{{{pb},(const u8*){pa},{ab},(const u8*){aa},{int(use.sum())},{cb},(const u8*){ca},{fb},(const u8*){fa},{w},{h},{m.AT[0]},{m.AT[1]},{int(m.ROAM)},{len(m.FILM)}}}')
     pk.head.append('typedef struct { u8 pb; const u8 *p; u8 ab; const u8 *a; u16 na; u8 cb; const u8 *c; u8 fb; const u8 *f; u8 w, h, col, row, roam, n; } giant_t;'); pk.head.append('extern const giant_t giants[7];')
     pk.tabs.append('const giant_t giants[7] = {'+',\n'.join(rows)+'};')
 def show(n, path, sel=None, z=2):
