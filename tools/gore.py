@@ -120,17 +120,15 @@ def tops():
 
 # ---------------------------------------------------------------- what stays where it fell: pictures in the four colours of the palette above (dark, middle, blood, pale) and what of the cell they cover
 def lying(k, v, flip):
-    """a soldier on his back, four cells wide. v: 0 whole, 1 no head, 2 no arm, 3 only the upper half, 4 only the legs, 5 burnt"""
+    """a soldier on his back, four cells wide. v: 0 whole, 1 no head, 2 no arm, 3 only the upper half, 4 only the legs, 5 neither head nor arms"""
     import math, hive as A
     from rt import shoot, pixels
-    q = {5: 0}.get(v, v); fn, *_, sc, yaw = A.KINDS[k]; P = fn(q, 'lie').arr(); sc *= .92 if k == 'heavy' else 1.02; P[:, [1, 3, 4, 5, 6, 7, 8, 9, 10]] *= sc
+    fn, *_, sc, yaw = A.KINDS[k]; P = fn(v, 'lie').arr(); sc *= .92 if k == 'heavy' else 1.02; P[:, [1, 3, 4, 5, 6, 7, 8, 9, 10]] *= sc
     pr, o = shoot(P, 32, 16, 17, 15.4, yaw=270, ss=5, pitch=math.radians(4), light=A.LIGHT_); a = pixels(pr, o, A.MATS, P, 32, 16, 5, cover=.40, edge=3.)[8:]
     g = np.random.default_rng(v*7+len(k)); m = a > 0; b = np.array([0, 0, 1, 3])[a]
-    if v == 5: b = np.where(a == 3, 1, 0); b[(g.random(a.shape) < .06) & m] = 3
-    else:
-        xs = np.where(m.any(0))[0]; w = {0: (xs[0]+xs[-1])//2-2, 1: xs[0], 2: xs[0]+7, 3: xs[-1], 4: xs[0]}[v]      # where he is open
-        yy, xx = np.mgrid[0:8, 0:32]; d = np.abs(xx-w)*(1. if v else .8)+g.uniform(0, 3, a.shape); b[(d < (4.6 if v else 4)) & m] = 2; b[(g.random(a.shape) < .10) & m] = 2
-        if v in (1, 3, 4): b[(np.abs(xx-w) < 1.2) & (yy > 3) & (yy < 6) & m] = 3
+    xs = np.where(m.any(0))[0]; w = {0: (xs[0]+xs[-1])//2-2, 1: xs[0], 2: xs[0]+7, 3: xs[-1], 4: xs[0], 5: xs[0]+1}[v]      # where he is open
+    yy, xx = np.mgrid[0:8, 0:32]; d = np.abs(xx-w)*(1. if v else .8)+g.uniform(0, 3, a.shape); b[(d < (6.6 if v == 5 else 5.2 if v else 4.6)) & m] = 2; b[(g.random(a.shape) < .16) & m] = 2
+    if v in (1, 3, 4, 5): b[(np.abs(xx-w) < 1.2) & (yy > 3) & (yy < 6) & m] = 3
     if flip: b = b[:, ::-1]; m = m[:, ::-1]
     return b, m
 def rest(rows):
@@ -140,11 +138,12 @@ def cell(b, m): b = np.where(m, b, 0); p = b & 1; q = b >> 1; return b''.join(by
 def lie_(a): return lying(*a)
 def turn(rows): return [''.join(c) for c in zip(*[r.ljust(8, '.') for r in rows[::-1]])]
 def stay():
-    """pieces: head, arm, leg, two lumps, each in two ways"""
+    """pieces: head, arm, leg, lump, ribs, guts, each in two ways"""
     red = lambda b, m, p: (np.where(m & (np.random.default_rng(p).random((8, 8)) < .34), 2, b), m); o = b''
     lump = lambda r: tuple(np.where(x == 0, 2, x) if i == 0 else x for i, x in enumerate(rest(r)))
-    for i, r in enumerate((HEAD, ARM, turn(LEG), CHUNK)):
-        for f in (0, 1): b, m = lump(r) if r is CHUNK else rest(r); b, m = red(b, m, i*2+f); o += cell(b[:, ::-1], m[:, ::-1]) if f else cell(b, m)
+    from fxsheet import RIBS, GUTS
+    for i, r in enumerate((HEAD, ARM, turn(LEG), CHUNK, RIBS, GUTS)):
+        for f in (0, 1): b, m = lump(r) if i > 2 else rest(r); b, m = red(b, m, i*2+f); o += cell(b[:, ::-1], m[:, ::-1]) if f else cell(b, m)
     return o
 def build(pk):
     from concurrent.futures import ProcessPoolExecutor
@@ -152,8 +151,9 @@ def build(pk):
     pk.add('GOREFX', b''.join(spr.tiles816(px(r)) for _, r in PIECES))
     for i, (n, _) in enumerate(PIECES): pk.define('T_'+n, f'(T_GORE0+{i*2})')
     K = list(troops.WEAR); J = [(k, v, f) for k in K for v in range(6) for f in (0, 1)]; u8 = lambda n, v: f'static const u8 {n}[{len(v)}] = {{'+','.join(map(str, v))+'};\n'; import hive
-    gp = [0]+[len(troops.POSES[k])-len(troops.GORY) if k in K else 0 for k in hive.KINDS]; ly = [0]+[K.index(k) if k in K else 0 for k in hive.KINDS]
-    open(os.path.join(GEN, 'gore_tab.h'), 'w').write('/* 32 drops, 16 landings, 8 bytes each; for each kind its first picture without something, and whose body it leaves */\n'+u8('mask_', dots()+tops())+u8('gp_', gp)+u8('ly_', ly))
+    A_ = [a for _, a in troops.GORY]; gp = [0]+[len(troops.POSES[k])-len(troops.GORY) if k in K else 0 for k in hive.KINDS]; ly = [0]+[K.index(k) if k in K else 0 for k in hive.KINDS]
+    open(os.path.join(GEN, 'gore_tab.h'), 'w').write('/* 32 drops, 16 landings, 8 bytes each; for each kind whose body it leaves */\n'+u8('mask_', dots()+tops())+u8('ly_', ly)); open(os.path.join(GEN, 'gore_kinds.h'), 'w').write('/* for each kind its first picture without something, 0: it has none */\n'+u8('gp_', gp))
+    for n in dict.fromkeys(A_): pk.define('P_'+n.upper(), A_.index(n))      # the pictures at the end of tools/troops.py, counted from gp_
     with ProcessPoolExecutor(10) as ex: R = list(ex.map(lie_, J))
     pk.add('SPLAT', b''.join(map(shifted, splats()))); pk.add('STAY', stay()); pk.add('LYING', b''.join(cell(b[:, x:x+8], m[:, x:x+8]) for b, m in R for x in range(0, 32, 8))); pk.head.append('/* lying: for each of the soldiers '+', '.join(K)+': six ways, each looking left and right, four cells of 24 bytes */')
 

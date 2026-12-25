@@ -45,12 +45,12 @@ class Judge:
 class Blood:
     """what the console shows of the cells that have blood. mode: 0 the columns of a stage, 1 the rows of the way up, 2 a giant's room"""
     def __init__(s, g, mode, M=None): s.g, s.mode, s.M = g, mode, M; s.past = []; s.bad = s.most = 0; s.notes = []; s.seen = {}
-    def remember(s): s.past = s.past[-9:]+[direct_(s.g, 1)[0x2000:0x6000]]      # after every picture, also those nobody looks at
+    def remember(s): s.past = s.past[-19:]+[direct_(s.g, 1)[0x2000:0x6000]]      # after every picture, also those nobody looks at
     def cells(s, f, top=0):
         """-> {(row, column): 8x8 points}. The memory of the last pictures counts: what is painted waits for the blank"""
         g = s.g; r8 = direct_(g, 1); v = direct_(g, 3); o = {}
         if s.mode == 2: roam, na = g.get('roam_'), g.get('na_'); base = 0x1C60 if roam else 0x1800; R = (13, 14)
-        else: base = 0x1800; R = range(top, 16) if s.mode == 0 else [((g.get('camy') >> 3)+i) & 31 for i in range(-1, 18) if i*8-(g.get('camy') & 7) < 138]      # rows beside the screen may have lost their tiles already
+        else: base = 0x1800; R = range(top, 16) if s.mode == 0 else [((g.get('camy') >> 3)+i) & 31 for i in range(-1, 20) if i*8-(g.get('camy') & 7) < 148]      # rows beside the screen may have lost their tiles already; what is shown may be some steps behind the game
         for r in R:
             for c in range(32 if s.mode == 0 else 20):
                 if v[0x2000+base+r*32+c] & 7 != 7: continue
@@ -75,18 +75,21 @@ def direct_(g, w): n = C.c_int(); p = L.m_dir(g.m, w, C.byref(n)); return C.stri
 def rgb(a): return np.stack([(a & 31) << 3, (a >> 5 & 31) << 3, (a >> 10 & 31) << 3], -1).astype(np.uint8)
 
 
+def camera(g, was):
+    """where the picture is in the stage; read between two writes of the game one half of the number may be the old one"""
+    c = g.get('cam')+256*g.get('cam', 1); return c+256 if 200 < was-c < 300 else c-256 if 200 < c-was < 300 else c
 def stage(n, frames, hard, folder):
     import gen_level as G, plans, gore
     from bot import start, Bot
     st = plans.STAGES[n-1]; PAL, q, _ = G.one(n-1); Q, M, _ = gore.palette(st, PAL, q); lut = luts(np.concatenate([PAL, Q[None]])); w = 20 if st.up else 32; nb = sum(b[0] for b in st.bands); P = [flat(ix, o, w) for ix, o in q]
     sky = P.pop() if nb else None; W = np.vstack(P[::-1]) if st.up else np.hstack(P[SEG:])
     if not st.up: W = np.vstack([W, W[-1:]])                 # shaken, it shows its last line twice
-    g = start(n, 0, SEG, 1, diff=hard); L.m_objs(g.m, 1); g.watch(); b = Bot(g); J = Judge(f's{n}', folder); at = None; off = [None]*3; top = 0; tide = 255; dark = 0; five = [list(c[:28]) for c in lut.tolist()]; far = 0; Bl = J.blood = Blood(g, 1 if st.up else 0, M); undo = []; kc = None
+    g = start(n, 0, SEG, 1, diff=hard); L.m_objs(g.m, 1); g.watch(); b = Bot(g); J = Judge(f's{n}', folder); at = None; off = [None]*3; top = 0; tide = 255; dark = 0; five = [list(c[:28]) for c in lut.tolist()]; far = 0; Bl = J.blood = Blood(g, 1 if st.up else 0, M); undo = []; kc = None; rows = []
     for f in range(frames):
         g.hold(b.think()); tide = min(tide, g.get('tide')) if st.up else 255; t0 = g.get('tide'); g.run(1); Bl.remember()
         if SHAKE: g.set('shake', 9)
         if f < 90 or g.get("wy") != 128: continue
-        cam = g.get('cam')+256*g.get('cam', 1)
+        cam = camera(g, far)
         if g.get('gst') in (5, 6) or (top and (g.get('bo_on') or cam < far-64)): break      # over, or it has begun anew
         far = cam; now = [g.get('bgp', i) | g.get('bgp', i+1) << 8 for i in range(0, 56, 2)]; dark = 4 if not any(now == c for c in five) else max(0, dark-1)
         if dark: continue                                    # a fade between two places
@@ -95,7 +98,7 @@ def stage(n, frames, hard, folder):
         J.bar(g, f); s = screen(g); lim = 128 if not st.up else min(128, min(tide, g.get('tide'))-1); tide = t0
         want = []; best = None
         for a_, b_, o_ in undo[::-1]: W[a_, b_] = o_
-        undo = []; cm_ = np.frombuffer(bytes(g.ram[0x1000:0x1400]), np.uint8).reshape(32, 32); cam = g.get('cam')+256*g.get('cam', 1)
+        undo = []; cm_ = np.frombuffer(bytes(g.ram[0x1000:0x1400]), np.uint8).reshape(32, 32); cam = camera(g, far)
         known = kc is not None
         for (r, c), t in Bl.cells(f, nb).items():
             if st.up:
@@ -118,10 +121,10 @@ def stage(n, frames, hard, folder):
                         if not e: break
                     if not best[0]: break
                 if not best[0]: break
-            e, k, y, dx = best; at = y; kc = round(((y-g.get('camy')) & 255)/8)*8 & 255 if kc is None else kc; full = np.full((128, 160), 65535, np.uint16); full[:lim] = s[:lim]; full[:lim, max(0, -dx):160-max(0, dx)] = lut[k][W[y:y+lim, max(0, dx):160+min(0, dx)]]; s = s.copy(); s[lim:] = 65535
-            if known: J.look(s, [(k, full)], f, f'row {y} tide {lim}')      # after the first one it is known which row is where
+            e, k, y, dx = best; at = y; rows.append(round(((y-g.get('camy')) & 255)/8)*8 & 255); kc = max(set(rows), key=rows.count) if kc is None and len(rows) > 14 else kc; full = np.full((128, 160), 65535, np.uint16); full[:lim] = s[:lim]; full[:lim, max(0, -dx):160-max(0, dx)] = lut[k][W[y:y+lim, max(0, dx):160+min(0, dx)]]; s = s.copy(); s[lim:] = 65535
+            if known: J.look(s, [(k, full)], f, f'row {y} tide {lim}')      # after some of them it is known which row is where: one alone may be shaken by half a cell
             continue
-        h = nb*8; cam = g.get('cam')+256*g.get('cam', 1)
+        h = nb*8; cam = camera(g, far)
         for k in (0, 3, 2, 1, 4):
             for dx in range(max(0, cam-14), min(W.shape[1]-160, cam+4)+1):
                 for dy in (0, 1):

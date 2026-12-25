@@ -70,13 +70,13 @@ extern u8 pad[2], pad0[2], hit[2], let[2], lead, co, me, sides; extern u8 lk_on,
 /* ---------------------------------------------------------------- soldiers */
 enum { RUSK, VEY };
 enum { A_RUN, A_PRONE, A_SLIDE, A_CUT, A_DASH, A_SLAM, A_LEAP, A_TAG, A_HURT, A_DOWN, A_OUT, A_COVER };      /* leap: at somebody who staggers; cover: has just been relieved and still shoots for a moment */
-enum { W_RIFLE, W_SPREAD, W_FIRE, W_MACHINE, W_LASER, W_CRUSH, W_HOMING, W_GREN, N_WPN };      /* on the badges: R S F M L C H G */
+enum { W_PISTOL, W_SHOT, W_SAW, W_MACHINE, W_RIFLE, W_BAZOOKA, W_ROTARY, W_GREN, N_WPN };      /* on the badges: P S (a blade) M A B R G */
 typedef struct {
   u16 x, y; i16 vx, vy;                                      /* feet, 8.8; speed in 1/256 of a pixel */
   u8 in, act, t, hp, hpmax, inv;                             /* pad; what they are doing, for how long; health; blinking */
   u8 dir, aim, gnd, coy, jb, an, mark;                       /* looks left; 0 ahead, 1 up and ahead, 2 up, 3 down and ahead, 4 down; on something; just left it; A pressed a moment ago; steps; whom the leap is for */
   u8 air, fire, sel, drop, ground;                           /* air moves left; steps since the last shot; SELECT held; falls through a ledge; what is underfoot */
-  u8 wpn, mk, cool, rapid, beam, shield, kick, ba, hot, trig;    /* the weapon and how good it is; steps to the next shot; rapid fire; pieces of a laser beam still to come and their angle (ba); a barrier, in fours of steps; steps the shots stay strong */
+  u8 wpn, mk, cool, rapid, beam, shield, kick, ba, hot, trig;    /* the weapon and how good it is; steps to the next shot; rapid fire; rounds of the army rifle still to come, in fours of steps; how fast the rotary gun turns (ba); a barrier, in fours of steps; steps the shots stay strong */
   u8 rest, shots, swap, miss, t2;                                    /* shots: counts them, for the weapon links */
 } soldier;
 extern u8 lives; void one_up(void) BANKED;                    /* how often both may fall and get up again on the spot */
@@ -98,7 +98,7 @@ enum { MD_RIP, MD_BUTCHER, MD_FEVER, MD_CHAIN, MD_PARRY, MD_CLEAN, MD_GIANT, MD_
 typedef struct {                                             /* 32 bytes; src/fast.c knows these places. x, y: feet; speed in sixteenths of a pixel */
   u8 kind, st, t, dir; u16 x, y; i8 vx, vy; i16 hp;
   u8 an, shown, r, flags, at, tile, sz, pal;                 /* at: colours, 0 = not drawn; sz: pieces */
-  u8 flash, stun, burn, n, wall, a, b, c, gnd, cell, h, d; /* cell 255: it has no picture yet */
+  u8 flash, stun, jolt, n, wall, a, b, c, gnd, cell, h, d; /* cell 255: it has no picture yet; jolt: steps until it has got over the last shot */
 } alien;
 extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3];
 #define F_PLATE 1                                            /* nothing gets through the front */
@@ -114,15 +114,15 @@ extern alien __at(0xC700) en[NE]; extern u8 en_n, apal[3];
 
 /* ---------------------------------------------------------------- shots */
 #define NB 16
-enum { B_NONE, B_TRACE, B_BALL, B_LASER, B_FIRE, B_MINI, B_ROCKET, B_GREN };      /* from B_FIRE on they steer; the grenade alone may leave the screen and come back */
-typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own, hits, a, last, tile, at, ev; } bullet;
+enum { B_NONE, B_TRACE, B_BALL, B_SAW = 4, B_ROCKET = 6, B_GREN };      /* a bullet, a pellet; from B_SAW on something happens to them in every step; the grenade alone may leave the screen and come back */
+typedef struct { u8 k; u16 x, y; i8 vx, vy; u8 t, dmg, own /* whose (bit 0), and in the upper half which gun: HW_ */, hits, a, last, tile, at, ev; } bullet;
 extern bullet __at(0xC600) bu[NB];
 #define NS 32
 enum { SH_NONE, SH_DROP, SH_FALL, SH_BLUE, SH_GOLD };         /* fall: heavy, comes down in a curve; gold: called off, it flies to the soldiers and charges the skyfire. +8: it has been near a soldier */
 typedef struct { u8 k, t; i8 vx; u16 x; i8 vy; u16 y; } shot;
 extern shot __at(0xC480) sh[NS]; extern u8 __at(0xC580) box[4]; extern u8 __at(0xC590) shl[NS];
 #define NF 14
-enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_POP, X_BOOM, X_DUST, X_FIRE };      /* pop: a small burst without a piece of video memory of its own */
+enum { X_NONE, X_MUZ, X_SPARK, X_GORE, X_BIT, X_SMOKE, X_RING, X_POP, X_BOOM, X_DUST };      /* pop: a small burst without a piece of video memory of its own */
 typedef struct { u8 k, x, y, t, a, p, q, m; } effect;
 extern effect __at(0xC300) fx[NF];
 #define NP 6
@@ -139,10 +139,8 @@ extern u8 it_n, big_n, bu_sp; void fx_draw(void); void fx_clear(void); u8 fx_new
 void soldiers_init(void) BANKED; void soldiers_step(void) BANKED; void soldier_hurt(u8 i, u8 dmg, u8 right) BANKED; void soldiers_place(u8 x, u8 y) BANKED;
 void bullets_step(void) BANKED; void shoot_gun(soldier *m, u8 i) BANKED; void blast(u8 x, u8 y, u8 r, u8 dmg) BANKED;
 void aliens_step(void) BANKED; void aliens_clear(void) BANKED; u8 alien_new(u8 kind, u8 x, u8 y, u8 arg) BANKED; void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED; void alien_gone(u8 i) BANKED; void troop_think(void) BANKED;
-#define H_FIRE 1
-#define H_CUT 2                                              /* these three only say what it was, for the blood: a blade or a beam; a ball of the spread gun; both bits: the machine gun */
-#define H_BALL 4
-#define H_MINI 64
+#define H_GUN 7                                              /* what it was: how hard the body is pushed, and what comes off */
+enum { HW_NONE, HW_PISTOL, HW_PELLET, HW_RIFLE, HW_MG, HW_ROTARY, HW_SAW, HW_BLADE };
 #define H_PUSH 8
 #define H_HAND 16
 #define H_BLAST 32
@@ -163,6 +161,7 @@ extern u16 cam, cam_end; extern u8 camx, camy, stage, stop_t, slow_t, shake, lig
 void stage_load(u8 n) BANKED; void level_step(void) BANKED; void level_next(void) BANKED; void level_show(void) BANKED; void level_begin(u8 seg) BANKED; void light(u8 st) BANKED; void flash(u8 st, u8 t); void quake(u8 n); void colours(const u8 *c) BANKED;
 enum { G_GO, G_HOLD, G_CAPT, G_BOSS, G_WIN, G_DEAD, G_QUIT, G_EXIT }; extern u8 gst;
 extern u8 chk_seg; extern u16 tide_h; void arena_begin(u8 bank, const u8 *pal) BANKED;
+extern u8 hit_y, zone_;                                      /* how high the shot is that hits somebody (0: all of him); where that is: 0 the head, 1 the body, 2 the legs */
 /* ---------------------------------------------------------------- giants */
 extern u8 depth; extern u8 bo_on, boss_bar; void boss_show(void) BANKED; extern i16 bo_hp, bo_max; void boss_start(u8 n) BANKED; void boss_step(void) BANKED; void boss_next(void) BANKED; void boss_hit(u8 part, u8 dmg, u8 how) BANKED;
 extern u8 mk_n, mk_x[6], mk_y[6], mk_t[6];
@@ -175,4 +174,4 @@ void snd_tick(void);
 extern u8 gore, lc_n, gore_t, load; extern u8 cs_[NE];              /* 0 none, 1 blood, 2 brutal; the dead who are still about longer than the game itself keeps them; lines its last painting took; lines a step and its picture take in this fight; how each of the dead falls (128: such a one) */
 extern u16 cols; extern u8 __at(0xDE80) sn_[32]; extern u8 __at(0xDEA0) uk_[32];      /* which piece (segs) each column of the map shows, and on the way up each row; there also which row of tiles it has */
 void gore_opt(void) BANKED; void gore_new(u8 bank, const u8 *p, u8 mode, u8 top) BANKED; void gore_room(const giant_t *g) BANKED; void gore_pal(void) BANKED; void gore_set(void) BANKED; void gore_draw(void) BANKED;
-void gore_hit(u8 i, u8 ang) BANKED; u8 gore_die(u8 i, u8 ang, u8 how) BANKED; u8 gore_body(void) BANKED; u8 gore_evict(void) BANKED; void gore_hero(u8 i, u8 right, u8 dead) BANKED; void gore_burst(u8 x, u8 y, u8 n) BANKED;
+void gore_hit(u8 i, u8 ang) BANKED; u8 gore_die(u8 i, u8 ang, u8 how) BANKED; u8 gore_body(void) BANKED; u8 gore_evict(void) BANKED; void gore_brass(u8 x, u8 y, u8 left, u8 big) BANKED; void gore_hero(u8 i, u8 right, u8 dead) BANKED; void gore_burst(u8 x, u8 y, u8 n) BANKED;

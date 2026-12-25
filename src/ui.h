@@ -11,6 +11,7 @@ extern save_t __at(0xD600) sv; extern rec_t __at(0xD680) rec; extern med_t __at(
 #define O_FLASH 2
 #define O_MUSIC 4
 #define O_GORE 48                                            /* 0 bloody, 16 brutal, 32 none */
+#define O_BRUTAL 16
 #define gore_next() ((opt & ~O_GORE) | ((opt & O_GORE) == 32 ? 0 : (opt & O_GORE)+16))
 #define DOOR 99                                              /* seg: before the giant */
 enum { M_CONT, M_NEW, M_RUN, M_RUSH, M_PICK, M_LINK, M_BOOK, M_OPT, M_EASY, M_HARD };

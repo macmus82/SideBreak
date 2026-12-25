@@ -723,6 +723,8 @@ void bullets_draw(void) __naked NONBANKED {
 5$:                        ; a wide one: two pieces, turned over the right one comes first
     and a, #0xEF
     ldh (0xC5), a
+    bit 3, a
+    jr nz, 7$
     and a, #0x20
     swap a
     ld h, a                ; 2 or 0
@@ -758,6 +760,37 @@ void bullets_draw(void) __naked NONBANKED {
 6$:
     ld h, #0xC6
     jr 2$
+7$:                        ; one half of it, and the same in the mirror
+    res 3, a
+    ldh (0xC5), a
+    ldh a, (0xC6)
+    sub a, #4
+    ld (de), a
+    inc e
+    ldh a, (0xC4)
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    ld (de), a
+    inc e
+    ld a, e
+    cp a, #160
+    jp nc, 2$
+    ldh a, (0xC7)
+    ld (de), a
+    inc e
+    ldh a, (0xC6)
+    add a, #4
+    ld (de), a
+    inc e
+    ldh a, (0xC4)
+    ld (de), a
+    inc e
+    ldh a, (0xC5)
+    xor a, #0x20
+    ld (de), a
+    inc e
+    jp 2$
   __endasm;
 }
 void shots_draw(void) __naked NONBANKED {

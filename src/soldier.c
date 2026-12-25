@@ -76,7 +76,7 @@ FN void land_hard(u8 r, u8 dmg) {
 FN void jump(void);
 FN void cut(void) {                                          /* the blade: close, and it means it */
   u8 i, x = PXH(m)+(m->dir ? -13 : 13), y = PYH(m)-12;
-  for (i = 0; i != NE; i++) if (er[i] && NEAR(ex[i], x, 13+er[i]) && NEAR(ey[i], y, 15+eh[i])) { alien_hit(i, 34+(m->mk << 3), m->dir ? 16 : 48, H_HAND | H_ALL | H_PUSH | H_CUT); gain(4); stop_t = 3; }
+  for (i = 0; i != NE; i++) if (er[i] && NEAR(ex[i], x, 13+er[i]) && NEAR(ey[i], y, 15+eh[i])) { alien_hit(i, 34+(m->mk << 3), m->dir ? 16 : 48, H_HAND | H_ALL | H_PUSH | HW_BLADE); gain(4); stop_t = 3; }
   gold(x, y, 20);
 }
 FN u8 close_by(void) { u8 i, x = PXH(m)+(m->dir ? -11 : 11), y = PYH(m)-11; for (i = 0; i != NE; i++) if (er[i] && !(en[i].flags & (F_BOSS | F_HID)) && NEAR(ex[i], x, 9+er[i]) && NEAR(ey[i], y, 9+eh[i])) return 1; return 0; }

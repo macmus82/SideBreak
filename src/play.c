@@ -68,7 +68,7 @@ FN u8 stage_go(u8 n, u8 seg) {
 FN void fresh(void) {
   u8 i; memset(pl, 0, sizeof pl); memset(marks, 0, 8); memset(boon, 0, N_BOON); cores = 0; owned = 3; lives = 0; secs = 0; kills = 0; deaths = 0; charge = 60; depth = 0; cur = 0; hard = diff; logs = rec.logs; score_set(0);
   dare = 0; med_was = med.got;
-  pl[0].hpmax = 5; pl[1].hpmax = 4; if (!diff) { pl[0].hpmax += 2; pl[1].hpmax += 2; } pl[1].wpn = W_SPREAD; for (i = 0; i != 2; i++) pl[i].hp = pl[i].hpmax; lead = 0; sv.seg = 0; sv.deaths = 0;
+  pl[0].hpmax = 5; pl[1].hpmax = 4; if (!diff) { pl[0].hpmax += 2; pl[1].hpmax += 2; } pl[1].wpn = W_SHOT; for (i = 0; i != 2; i++) pl[i].hp = pl[i].hpmax; lead = 0; sv.seg = 0; sv.deaths = 0;
 }
 FN void back(void) { u8 i, g = sv.seg, d = sv.deaths; fresh(); sv.seg = g; sv.deaths = d; for (i = 0; i != 2; i++) { pl[i].wpn = sv.wpn[i] & 7; pl[i].hpmax = pl[i].hp = sv.hpmax[i]; } cur = sv.cur & 1; memcpy(marks, sv.marks, 8); memcpy(boon, sv.boon, N_BOON); cores = sv.cores; owned = sv.owned | 3; secs = sv.secs; kills = sv.kills; deaths = sv.deaths; score_set(sv.score); for (i = 0; i != 2; i++) pl[i].mk = marks[pl[i].wpn]; }
 FN void endings(void) {

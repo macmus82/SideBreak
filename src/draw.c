@@ -45,14 +45,14 @@ FN void fx_show(void) {                                   /* big blasts: their p
     c = boom_c[f->a-2] << 1; x -= 12; y -= 8; for (r = 0; r != 2; r++) { for (k = 0; k != 4; k++) { spr(y, x, c, 11); x += 8; c += 2; } x -= 32; y += 16; }
   }
 }
-u8 sky_up, sky_c;                                     /* the beam: 0 not there, 1 its pictures are on the way, 2 it can be shown */
+u8 sky_up, sky_c;                                     /* the gunship's shots: 0 not there, 1 its pictures are on the way, 2 it can be shown */
 void boom_reset(void) BANKED { boom_c[0] = boom_c[1] = 255; sky_up = 0; }
 FN void sky_show(void) {
   u8 x, y, t, a, c;
   if (!sky_up) { if (vq_left < 19) return; sky_c = cell_big(); if (sky_c > 253) return; vq(ART(BEAM), 0x8001+((u16)sky_c << 5), 16); sky_up = 1; return; }
-  sky_up = 2; x = sky_x-shx; y = sky_y-shy+20; if (x > 200) return; c = sky_c << 1; t = c+(tick & 4); a = tick & 2 ? 0x2C : 12;
+  sky_up = 2; x = sky_x-shx; y = sky_y-shy+20; if (x > 200) return; c = sky_c << 1; t = c+(tick & 4); a = tick & 2 ? 0x2B : 11;
   if (sky_t < 12 && (tick & 2)) return; if (sky_t > 126) y = (140-sky_t) << 3 < y ? (140-sky_t) << 3 : y;
-  else { spr(y-8, x-8, c+8, 12); spr(y-8, x, c+10, 12); spr(y-8, x+8, c+12, 12); spr(y-8, x+16, c+14, 12); if (y < 16) return; y -= 16; }
+  else { spr(y-8, x-8, c+8, 11); spr(y-8, x, c+10, 11); spr(y-8, x+8, c+12, 11); spr(y-8, x+16, c+14, 11); if (y < 16) return; y -= 16; }
   { u8 *o = oam+(on << 2), l = x+8, r = x; if (!(a & 0x20)) { l = x; r = x+8; }
     while (on < 39) { *o++ = y; *o++ = l; *o++ = t; *o++ = a; *o++ = y; *o++ = r; *o++ = t+2; *o++ = a; on += 2; if (y < 16) break; y -= 16; } }
 }
@@ -98,14 +98,14 @@ FN u8 glyph(char c) { if (c >= 'A' && c <= 'Z') return HT+1+c-'A'; if (c >= '0' 
 #define FACE (HT+50)
 #define ICON (HT+54)
 #define MAN (HT+42)
-static const char wname[N_WPN][8] = { "RIFLE", "SPREAD", "FIRE", "M-GUN", "LASER", "CRUSH", "HOMING", "G-GUN" };
+static const char wname[N_WPN][8] = { "PISTOL", "S-GUN", "RIPPER", "M-GUN", "RIFLE", "ROCKET", "ROTARY", "G-GUN" };
 void hud_init(void) BANKED {
   u8 i; for (i = 0; i != 64; i++) hudb[i] = HT;
   while (vq_left < VQ_ROOM) frame(); vq(ART(HUD), 0x8481, 50); frame(); vq(ART(HUD)+50*16, 0x87A1, 6); vq(ART(HUDAT), 0x9C01, 4); frame();
   hud_go = 1; frame(); wy = 128; msg_t = 0; last_c = 255; hud_new = 1; face_now = 255;
 }
 static const char words[][12] = { "", "LANDFALL", "SITE 13", "THE FLUE", "NIGHT TRAIN", "COLD STORE", "SECOND HIVE", "THE HEART", "GATEKEEPER", "BULWARK", "BROODMOTHER", "RAILWORM", "PALE BRUTE", "THE CHOIR", "THE QUEEN", "HOLD OUT", "CLEAR!", "GO GO GO!", "CAPTAIN!", "CHECKPOINT", "PATCHED UP", "STRONGER!", "LOG FOUND", "HIVE CORES", "RAPID FIRE!", "BARRIER!", "SKYFIRE!", "TAP SELECT", "LINK LOST", "RUN!",
-  "RIFLE!", "SPREAD GUN!", "FIRE GUN!", "MACHINEGUN!", "LASER!", "CRUSHER!", "HOMING!", "GRENADES!", "HOLD B FIRE", "A JUMP", "A IN AIR", "DN-A SLIDE", "SEL PARTNER", "B UP CLOSE", "CUTS THEM", "NEAR MISSES", "FILL METER", "HOLD SEL", "ACID RISES!",
+  "PISTOLS!", "SHOTGUN!", "SAW RIPPER!", "MACHINEGUN!", "ARMY RIFLE!", "BAZOOKA!", "ROTARY GUN!", "GRENADES!", "HOLD B FIRE", "A JUMP", "A IN AIR", "DN-A SLIDE", "SEL PARTNER", "B UP CLOSE", "CUTS THEM", "NEAR MISSES", "FILL METER", "HOLD SEL", "ACID RISES!",
   "FAN FIRE", "IRON WHEEL", "TRACER RAIN", "FLAK CLOUD", "BROOD RING", "NEEDLES", "LAST TRAIN", "BLACK RAIL", "WHITEOUT", "ICEFALL", "OLD SONG", "ECHOES", "HER VOICE", "SILENCE",
   "RIP!", "PARRY!", "OVERDRIVE!", "CONTRACT:", "JOB DONE!", "RIP 2", "CHAIN 20", "PARRY 5", "GRAZE 20", "MAX 2 HITS", "BE QUICK",
   "NEW MEDAL!", "FIRST RIP", "BUTCHER", "OVERDRIVE", "CHAIN OF 40", "RETURNED", "UNTOUCHED", "GIANT RIP", "RANK S", "CONTRACTOR", "ARSENAL", "TOGETHER", "FIVE DEEP", "TEN DEEP", "ALL SEVEN", "THE WAY OUT", "HARD ENDING",

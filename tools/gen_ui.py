@@ -52,9 +52,11 @@ def badge(c):
     return a
 def sign(rows): a = px([r.replace('.', '0') for r in WINGS]); a[5:12, 5:11] = 1; b = px(rows); m = b > 0; a[4:12, 4:12][m] = b[m]; return a
 SIGNS = [['00000000', '03003000', '03303300', '00330330', '00033033', '00330330', '03303300', '03003000'], ['00000000', '00333300', '03000030', '30033003', '30033003', '03000030', '00333300', '00000000'], ['00033000', '00033000', '00333300', '03033030', '00033000', '00033000', '00300300', '00300300']]      # rapid fire, a barrier, one more life
+TEETH = ['00300300', '30222203', '02200220', '32000023', '32000023', '02200220', '30222203', '00300300']
 def build(pk):
     import spr
-    pk.add('BADGES', b''.join(spr.grid(a, 2, 1) for a in [badge(c) for c in 'RSFMLCHG']+[px([r.replace('.', '0') for r in TAPE])]+[sign(r) for r in SIGNS])); t = hud(); assert len(t) == 56, len(t); pk.add('HUD', quant.enc(np.array(t).reshape(-1, 64)))
+    pk.add('BADGES', b''.join(spr.grid(a, 2, 1) for a in [sign(TEETH) if c == '*' else badge(c) for c in 'PS*MABRG']      # what lies in the capsules; the ripper shows its blade
+        +[px([r.replace('.', '0') for r in TAPE])]+[sign(r) for r in SIGNS])); t = hud(); assert len(t) == 56, len(t); pk.add('HUD', quant.enc(np.array(t).reshape(-1, 64)))
     pk.add('HUDAT', bytes([0x8F]*64)); f = b''.join(quant.enc(quant_split(face(w))) for w in ('rusk', 'vey')); pk.add('FACES', f); pk.add('RANKS', b''.join(quant.enc(quant_split(big(c))) for c in 'CBAS')); pk.add('ICONS', b''.join(quant.enc(quant_split(icon(i))) for i in range(12)))
 def big(c):
     """32 x 32: S, A, B or C, cast in metal: thick strokes without a gap, light from above on the left"""

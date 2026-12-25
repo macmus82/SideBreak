@@ -265,7 +265,7 @@ def start(stage=0, boss=0, seg=0, god=0, gore=None, **v):
     for _ in range(230): want(); g.run(1)
     if gore is not None:
         for _ in range(200):                                 # the options have been read
-            if g.get('opt') == 7 and g.get('gore') == 1: break
+            if g.get('opt') == 23 and g.get('gore') == 2: break
             want(); g.run(1)
         g.set('opt', (39, 7, 23)[int(gore)]); g.set('gore', int(gore))
     return g

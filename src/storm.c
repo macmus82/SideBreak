@@ -40,7 +40,7 @@ void shots_step(void) BANKED {
   }
 }
 
-/* ---------------------------------------------------------------- skyfire: a beam from orbit goes from alien to alien */
+/* ---------------------------------------------------------------- skyfire: a gunship up there goes from alien to alien with its cannon */
 void strike(u8 x, u8 y) BANKED { charge = 0; sky_t = 140; if (SCRX(x) < 16 || SCRX(x) > 230) x = camx+16; else if (SCRX(x) > 144) x = camx+144; sky_x = x; sky_y = y; sky_i = 255; gold(0, 0, 255); flash(2, 10); quake(14); sfx(S_SKY); say(Y_SKYFIRE, 80); }
 FN void sky_step(void) {
   u8 i, d, b;

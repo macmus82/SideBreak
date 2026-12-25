@@ -46,12 +46,18 @@ void alien_gone(u8 i) BANKED { alien *a = en+i; if (i == ei) died = 1; if (a->ki
 void aliens_clear(void) BANKED { u8 i; memset(en, 0, sizeof(alien)*NE); memset(er, 0, 16); memset(cells, 0, 40); memset(cs_, 0, NE); lc_n = 0; for (i = 0; i != NP; i++) it[i].k = 0; en_n = it_n = 0; storm_clear(); boom_reset(); memset(bu, 0, sizeof(bullet)*NB); }
 static u8 bqx[6], bqy[6], bqk[6], bqn, bqt;                 /* bursts waiting their turn: one kills the next, never all in one frame */
 FN void later(u8 bx, u8 by, u8 k) { if (bqn < 6) { bqx[bqn] = bx; bqy[bqn] = by; bqk[bqn] = k; bqn++; } }
-/* a soldier who has been hit is thrown back, falls, and is gone with a puff */
-FN void corpse(u8 i, u8 ang) { alien *a = en+i; i8 v = SX(ang) >> 2; if (!v) v = a->dir ? 12 : -12; if (a->flags & F_HEAVY) v >>= 1; a->st = CORPSE; a->t = 24; a->flags = F_GHOST; a->vx = v; a->vy = -36; a->dir = v > 0; a->gnd = a->flash = a->stun = a->burn = 0; er[i] = 0; if (i == ei) died = 1; }
 static u8 how_;                                              /* what the last hit was */
+/* a soldier who has been hit is thrown back as hard as that weapon hits, falls, and is gone with a puff */
+FN void corpse(u8 i, u8 ang) {
+  static const u8 far_[8] = { 14, 9, 22, 20, 12, 13, 8, 15 }, high[8] = { 36, 26, 34, 32, 28, 30, 26, 36 };
+  alien *a = en+i; u8 g = how_ & H_GUN, f = far_[g], h = high[g]; i8 v;
+  if (how_ & H_BLAST) { f = 26; h = 52; } else if (g == HW_PELLET && NEAR(ex[i], PXH(pl+lead), 44)) { f = 40; h = 38; }
+  v = mul6(SX(ang), f); if ((u8)(v+2) < 5) v = a->dir ? f >> 1 : -(f >> 1); if (a->flags & F_HEAVY) { v /= 2; h = 30; }
+  a->st = CORPSE; a->t = h > 44 ? 32 : 24; a->flags = F_GHOST; a->vx = v; a->vy = -(i8)h; a->dir = v > 0; a->gnd = a->flash = a->stun = a->jolt = 0; er[i] = 0; if (i == ei) died = 1;
+}
 FN void die(u8 i, u8 ang) {
   alien *a = en+i; u8 bx = ex[i], by = ey[i], n, k = a->kind, r, big = a->sz > 6, st = 0;
-  if (gore && !(a->flags & F_MACH)) st = gore_die(i, ang, how_);
+  if (gore && !(a->flags & F_MACH)) st = gore_die(i, ang, how_);      /* what comes off */
   if (dead_[k]) { if (big) { fx_new(X_BOOM, bx, by, 0, 0); quake(6); sfx(S_BOOM); } else { if (!st) fx_new(X_SPARK, bx, by, 6, 0); sfx(S_GORE); } }
   else if (a->flags & F_MACH) { fx_new(X_BOOM, bx, by, 0, 0); sfx(S_BOOM); }
   else { fx_new(X_GORE, bx, by, 13, a->pal); fx_new(X_GORE, bx+(SX(ang) >> 3), by-4, 9, a->pal); if (big) { fx_new(X_GORE, bx-9, by+5, 14, a->pal); fx_new(X_GORE, bx+9, by-5, 16, a->pal); quake(5); } sfx(big ? S_BIGGORE : S_GORE); }
@@ -64,14 +70,26 @@ FN void die(u8 i, u8 ang) {
   }
   r = rnd(); n = boon[BN_FIND]+(hard ? 0 : 1); if (big) n += 4; if (r < 5+n*6) item_new(I_MED, bx, by, 0); else if (r < 34+n*20) item_new(I_CORE, bx, by, 0);
 }
+/* ---------------------------------------------------------------- what a hit does to a body that lives: it bends where the shot went in, and goes the way the shot goes.
+   The small ones do nothing else until they have their feet again; the big ones are only shaken */
+u8 zone_; static i8 jv_[NE]; static u8 jp_[NE];              /* the push that is still in it; how it is bent, see struck() in tools/troops.py */
+FN void jolted(u8 i, u8 ang, u8 how) {
+  static const u8 shove[8] = { 20, 12, 13, 20, 9, 9, 8, 30 };
+  alien *a = en+i; u8 big = (a->flags & F_HEAVY) || i == capt, d = vrnd() & 15, back; i8 v = SX(ang), w;
+  d += hit_y ? hit_y-ey[i]-7 : 249; zone_ = d < 128 ? d > 4 ? 2 : 1 : d < 253 ? 0 : 1; if (a->flags & F_MACH) return;
+  back = v ? (v > 0) == !a->dir : 0;
+  if (!(a->flags & F_FIX) && a->kind != K_SNIPER) { w = mul6(v, how & H_BLAST ? 40 : shove[how & H_GUN]); if (big) w /= 4; w += jv_[i]; jv_[i] = w > 52 ? 52 : w < -52 ? -52 : w; }
+  if (big && a->jolt) return; a->jolt = 9; jp_[i] = back ? zone_ == 1 ? 2 : zone_ ? 0 : 1 : zone_ == 1 ? vrnd() & 1 ? 2 : 0 : zone_ ? 1 : 0;
+}
+FN u8 bent(void) { u8 k = e->kind, d = dead_[k]; return d ? d+1+P_STRUCK+jp_[ei] : kg[(u16)k*8+7]+3; }
 void alien_hit(u8 i, u8 dmg, u8 ang, u8 how) BANKED {
   alien *a = en+i; u8 n, bx, by; if (!a->kind || (a->flags & F_GHOST)) return;
   if (a->kind == K_PART) { boss_hit(i, dmg, how); return; }
   if ((a->flags & F_PLATE) && !(how & H_ALL) && ang && ang != 32 && (ang < 32) == !a->dir) { if (!(tick & 3)) { sfx(S_CLINK); fx_new(X_SPARK, ex[i]+(a->dir ? -a->r : a->r), ey[i]+(vrnd() & 7)-4, 5, 0); } return; }
-  if (how & H_FIRE) a->burn = 90;
+  jolted(i, ang, how);
   if ((how & H_PUSH) && !(a->flags & (F_HEAVY | F_FIX)) && i != capt) { u16 nx = a->x+(SX(ang) << 3); if (!(cell(nx >> 8, TY(a)-6) & C_WALL)) a->x = nx; }
   if (a->stun > STAGGER && (how & H_HAND)) { a->hp = 0; bx = ex[i]; by = ey[i]; how_ = how | H_BLAST; die(i, ang); how_ = 0; ripped(bx, by, 1); item_new(I_CORE, bx, by-4, 0); return; }
-  a->hp -= dmg; a->flash = 3; if (gore && dmg > 2 && !(a->flags & F_MACH)) gore_hit(i, ang); if (a->hp <= 0) { how_ = how; die(i, ang); how_ = 0; return; } if (!(tick & 3)) sfx(S_HIT);
+  a->hp -= dmg; a->flash = dead_[a->kind] ? 1 : 2; if (gore && dmg > 2 && !(a->flags & F_MACH)) gore_hit(i, ang); if (a->hp <= 0) { how_ = how; die(i, ang); how_ = 0; return; } if (!(tick & 3)) sfx(S_HIT);
   /* a big one that is nearly done for staggers, and whoever is quick finishes it by hand */
   if (a->hp < 90 && a->stun < STAGGER+1 && (n = kd[a->kind-1].hp) > 59) { n >>= 2; if (a->hp < n) { a->hp = n; a->stun = STAGGER+90; stag_t = 90; fx_new(X_SPARK, ex[i], ey[i]-eh[i], 8, 0); sfx(S_READY); } }
 }
@@ -178,15 +196,25 @@ FN void burst(void) {
   if (bqk[bqn]) { a = rnd(); for (i = 0; i != 6+hard+hard; i++) shoot(SH_BLUE, bx, by, a+i*(hard ? 8 : 11), 20); fx_new(X_RING, bx, by, 12, 0); sfx(S_BALL); return; }
   blast(bx, by, 24, 40); for (i = 0; i != 2; i++, m++) if (NEAR(PXH(m), bx, 24) && NEAR(ch_[i], by, 24) && m->act < A_TAG) soldier_hurt(i, 1, SCRX(bx+40) > SCRX(PXH(m)+40));
 }
+/* 1: it does nothing else in this step */
+FN u8 shoved(void) {
+  i8 v = jv_[ei]; u8 big = (e->flags & F_HEAVY) || ei == capt, a; e->jolt--;
+  if (v) {
+    a = v > 0 ? x+e->r+1 : x-e->r-1; if (e->gnd && !(e->flags & F_FLY) && !((cell(a, y+3) | cell(a, y+11)) & (C_WALL | C_LEDGE))) v = 0;      /* nobody is pushed over the edge */
+    if (big && v) { if (!(cell(a, y-9) & C_WALL) && ei != capt) e->x += (i16)v << 4; }
+    jv_[ei] = (u8)(v+4) < 9 ? 0 : v-v/4;
+  }
+  if (big) return 0; e->vx = v; move_(); look = bent(); if (!e->jolt) { e->vx = 0; jv_[ei] = 0; } return 1;
+}
 /* one alien: ei, its copy is E. 0: it is gone. Small pieces and nothing on the stack: with twelve of them this is half of all the work there is */
 static alien *q_; static u8 px_[2], held;                    /* held: it keeps the picture it has */
 FN u8 state(void) {
   if (e->flash) e->flash--; held = 0;
   if (e->st == CORPSE && cs_[ei]) { if (!gore_body()) { alien_gone(ei); return 0; } if (co || e->vx || !e->gnd || !(tick & 14)) move_(); return 1; }
-  if (e->st == CORPSE) { if (!--e->t) { fx_new(X_POP, x, y-7, 0, 0); alien_gone(ei); return 0; } if (e->gnd) e->vx = 0; move_(); look = dead_[e->kind]; return 1; }
-  if (e->burn) { e->burn--; if (!(e->burn & 7)) { q_->burn = e->burn; alien_hit(ei, 2, 0, H_ALL); if (died) return 0; e->hp = q_->hp; e->flash = q_->flash; e->stun = q_->stun; if (!(e->burn & 15)) fx_new(X_SMOKE, x, y-e->h, 8, 0); } }
-  if (e->stun) { if (--e->stun == STAGGER) { e->stun = 0; e->hp += kd[e->kind-1].hp >> 2; } held = 1; if (e->stun > STAGGER && !(e->flags & (F_FLY | F_FIX))) { e->vx = 0; move_(); } return 1; }
-  think(); if (died) return 0;
+  if (e->st == CORPSE) { if (!--e->t) { fx_new(X_POP, x, y-7, 0, 0); alien_gone(ei); return 0; } if (e->gnd) e->vx = 0; move_(); look = dead_[e->kind]; if (e->gnd && look) look += 1+P_DOWN; return 1; }
+  if (e->stun) { if (--e->stun == STAGGER) { e->stun = 0; e->hp += kd[e->kind-1].hp >> 2; } held = 1; if (e->jolt && --e->jolt > 3) { look = bent(); held = 0; } if (e->stun > STAGGER && !(e->flags & (F_FLY | F_FIX))) { e->vx = 0; move_(); } return 1; }
+  if (e->jolt && shoved()) return 1;
+  think(); if (died) return 0; if (e->jolt > 4) look = bent();
   if (s > 148 && (u8)(gst-G_HOLD) < 2 && !(e->flags & F_FIX) && e->kind != K_CAPSULE) { if (s < 206) { if (e->vx > -12) e->vx = -12; } else if (s > 226 && e->vx < 12) e->vx = 12; }
   move_(); if (((tick ^ ei) & 1) && !(e->flags & F_HID) && kd[e->kind-1].dmg) bite(); return !died;
 }

@@ -28,7 +28,7 @@ for cut in range(part, len(W)+1, parts):
 print('found after the cut (stage, piece): times', res, 'BAD' if bad else 'all good', bad[:5]); fail = bool(bad)
 if part == 0:
     for seed in (1, 77, 4242):                                 # rubbish in a new cartridge must not look like a game
-        h = GB(dirty=seed, boot=0); h.run(330); ok = h.get('sv', 2) == 0 and h.get('opt') == 7; fail |= not ok; print('new cartridge, rubbish', seed, ': stage', h.get('sv', 2), 'options', h.get('opt'), 'ok' if ok else 'BAD')
+        h = GB(dirty=seed, boot=0); h.run(330); ok = h.get('sv', 2) == 0 and h.get('opt') == 23; fail |= not ok; print('new cartridge, rubbish', seed, ': stage', h.get('sv', 2), 'options', h.get('opt'), 'ok' if ok else 'BAD')
     h = boot(after); h.tap('s'); h.run(20); h.tap('a'); h.run(200); until(h, lambda: playing(h)); ok = (h.get('stage')+1, h.get('chk_seg')) == new; fail |= not ok
     print('continue: stage', h.get('stage')+1, 'piece', h.get('chk_seg'), 'ok' if ok else 'BAD'); h.run(60)
     for i in range(3):                                         # falling again and again must not lose the checkpoint

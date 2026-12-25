@@ -13,7 +13,7 @@ def film(c, path):
         n, k = int(q[0][1:]), q[0][0]
         for _ in range(230): g.set('dbg_stage', n if k == 's' else 0); g.set('dbg_boss', n if k == 'g' else 0); g.set('dbg_seg', int(q[1])); g.run(1)
         while g.get('wy') != 128: g.run(5)
-        k_ = next((int(o[5:]) for o in q[5:] if o.startswith('gore=')), 1); g.set('opt', (39, 7, 23)[k_]); g.set('gore', k_)
+        k_ = next((int(o[5:]) for o in q[5:] if o.startswith('gore=')), 2); g.set('opt', (39, 7, 23)[k_]); g.set('gore', k_)
         for o in q[5:]:
             if o.startswith('w='): [(g.set('pl', int(w), i, 'wpn'), g.set('pl', 1, i, 'mk')) for i, w in enumerate(o[2:].split(','))]
         [g.set('pl', 8, i, f) for i in (0, 1) for f in ('hpmax', 'hp')]; g.set('hud_new', 1); g.run(int(q[2])*7+1); [(g.run(30), g.tap('e'), g.run(20)) for _ in range('vey' in q)]; b = Bot(g, 1)

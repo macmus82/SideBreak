@@ -510,7 +510,7 @@ u8 spent(void) NONBANKED { u8 l, d = due-blanks(); if (d == 1) { l = LY_REG; ret
 u8 lines(void) NONBANKED { u8 l, f; do { f = blanks(); l = LY_REG; } while (f != blanks()); return (u8)(f*154)+(l > 143 ? l-144 : l+10); }
 u8 big_n, bu_sp;
 /* picture, colours, how it is drawn (src/fast.c) */
-static const u8 fx_look[33] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, T_FLAME2,3,0x21, 0,0,0, T_DUST,2,0xC0, T_FLAME1,3,0x40 };
+static const u8 fx_look[30] = { 0,0,0, T_MUZ,3,2, T_SPARK,3,0, T_GORE0,3,0x21, T_BIT0,3,0x21, T_FLAME1,0,0x80, T_RING,4,2, T_FLAME2,3,0x21, 0,0,0, T_DUST,2,0xC0 };
 u8 fx_new(u8 k, u8 x, u8 y, u8 t, u8 a) NONBANKED {
   static u8 nx; u8 i = 0; effect *f = fx;
   while (i < NF && f->k) { f++; i++; }

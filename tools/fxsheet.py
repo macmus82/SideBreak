@@ -60,12 +60,17 @@ def rocket(ang):
     """nose first along ang (0 south, clockwise): a red body, a white nose, fins and fire behind"""
     x, y, v = cv(16, 16); dx, dy = -math.sin(ang), math.cos(ang); u = (x-8)*dx+(y-8)*dy; w = np.abs((x-8)*dy-(y-8)*dx); o = np.full(u.shape, -9.)
     o[(u > -4) & (u < 7) & (w < 2.7-np.clip(u-3, 0, 9)*.6)] = 0; o[(u > -5) & (u < -1) & (w < 4)] = 0; o[(u > -4) & (u < 5.6) & (w < 1.7-np.clip(u-3, 0, 9)*.5)] = 1; o[(u > 2.4) & (u < 6) & (w < 1.5-np.clip(u-3, 0, 9)*.4)] = 2; o[(u > -7.6) & (u < -4) & (w < 1.6*(1+(u+4)/4.5))] = 2; return down(o, (-.6, .5, 1.4), 16, 16)
-add('LASER0', px(['.232...'.center(8, '.')]*12, y0=2)[:, ::1], 4); add('LASER1', streak(math.pi/4, 11, 1.7), 4); add('LASER2', px(['22222222', '33333333', '33333333', '22222222'], y0=6), 4)
-add('BALL', ball(3.1, lv=(0, .22, .52)), 3); add('GREN', px(['..1111..', '.132221.', '13322221', '12222211', '12222111', '.122111.', '..1111..'], y0=5), 3)
+def blade():
+    """the left half of a saw blade: hooked teeth, a bright rim, a hole in the middle"""
+    x, y, v = cv(16, 16); d = np.hypot(x-8, y-8); a = np.degrees(np.arctan2(y-8, x-8)) % 360; r = 5.3+2.5*(1-(a % 36)/36); o = np.full(d.shape, -9.); o[d < r] = 0; o[d < r-1.] = 1; o[(d < 5.2) & (d > 3.4)] = 2; o[(d < 5.2) & (d > 4.) & ((a % 90) < 34)] = 3; o[d < 1.9] = 0; return down(np.where(o > 0, o-.5, np.where(o == 0, .2, -9)), (0, .45, 1.3), 16, 16)[:, :8]
+add('SAW', blade(), 4); add('SHELL', px(['.11.', '1321', '1321', '1221', '.11.'], y0=6), 3)
+add('GREN', px(['..1111..', '.132221.', '13322221', '12222211', '12222111', '.122111.', '..1111..'], y0=5), 3)
 add('ROCKET0', rocket(0)[:, 4:12], 3); add('ROCKET1', rocket(math.pi/4), 3); add('ROCKET2', rocket(math.pi/2), 3)
 add('MUZ', star(7.6, 8, 1, lv=(.0, .22, .5)), 3); add('SPARK', star(4.6, 6, 4, 8, lv=(0, .2, .45)), 3)
 add('GORE0', burst(.25, 14, 3), 7); add('GORE1', burst(.6, 16, 4), 7)
 add('BIT0', burst(.35, 12, 8), 3); add('BIT1', burst(1., 12, 9), 3)
+RIBS = ['.11..11.', '13311331', '11133111', '13311331', '11133111', '13311331', '.113311.', '..1331..', '...11...']; GUTS = ['..11....', '.1131...', '..1311..', '...1131.', '..1131..', '.1131...', '.131....', '.1131.1.', '..11131.', '...111..']
+add('RIBS', px(RIBS, y0=3), 3); add('GUTS', px(GUTS, y0=3), 3)      # right behind the pieces that make room for those of tools/gore.py: whatever flies whole has a number from T_HEAD on
 add('ARC0', arc(-20, 95, 6.0, 13.6, 1, 13), 4); add('ARC1', arc(-88, 60, 6.4, 13.8, 1, 8), 4)
 add('MED', px(['.111111.', '13333331', '13311331', '13111131', '13111131', '13311331', '13333331', '.111111.'], y0=8), 3)
 add('CORE', px(['...11...', '..1331..', '.132231.', '13222231', '12233221', '.122221.', '..1221..', '...11...'], y0=8), 4)

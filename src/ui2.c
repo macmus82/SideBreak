@@ -64,7 +64,7 @@ FN void gun_(u8 i) {
   if (m < 2) { print(7, y+4, "A: better  `", TXT); num(18, y+4, mk_cost[m], TXT); } else print(7, y+4, "Best it gets", TXT);
 }
 /* what this soldier's weapon does for the other one's */
-static const char *const ln_t[8] = { "speed", "width", "fire", "speed", "pierce", "blasts", "rockets", "grenade" };
+static const char *const ln_t[8] = { "speed", "width", "blades", "speed", "pierce", "blasts", "power", "grenade" };
 FN void gives(u8 i) { clear(7, 1); print(0, 7, i ? "Gives Rusk:" : "Gives Vey:", TXT); print(i ? 12 : 11, 7, ln_t[pl[i].wpn], TXT); }
 FN void hold_(void) { u8 i; if (sel < 2) gives(sel); else clear(7, 1); for (i = 0; i != 2; i++) { u8 y = i ? 8 : 2, n = len(arm_n[pl[i].wpn]); put(6, y+3, i == sel ? '{' : ' ', TXT); if (7+n < 20) put(7+n, y+3, i == sel ? '}' : ' ', TXT); } clear(14, 3); if (sel < 2) print(0, 14, arm_t[pl[sel].wpn], TXT); else print(3, 15, "Ready to move out", TXT); choice("MOVE OUT", 17); if (sel != 2) { put(4, 17, ' ', TXT); put(15, 17, ' ', TXT); } }
 FN void bank_(void) { print(15, 0, "     ", TXT); put(15, 0, '`', TXT); num(16, 0, cores, TXT); }

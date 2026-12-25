@@ -39,7 +39,7 @@ Who is in front at the end decides how it ends. Find all seven hidden logs and i
 | DOWN | Lie down. Most shots go over you |
 | DOWN + A | Slide under them; on a thin platform: drop through |
 | Tap SELECT | The other soldier jumps in and hits everything near; the first one covers for a moment, then rests and heals slowly |
-| Tap SELECT when `S!` blinks | **Skyfire**: a beam from orbit goes from enemy to enemy, and every shot in the air turns to gold |
+| Tap SELECT when `S!` blinks | **Skyfire**: a gunship's cannon goes from enemy to enemy, and every shot in the air turns to gold |
 | Hold SELECT | Stand still and aim |
 | B with a shot right in front of you | **Parry**: the shot flies back |
 | B near a big one that reels (a **B** floats over it) | **Rip**: leap at it and tear it apart |
@@ -53,21 +53,27 @@ Shoot the flying capsules and catch the badge. The same badge again makes the gu
 
 | Badge | Gun | How it shoots |
 |---|---|---|
-| | Rifle | A steady stream, one after the other for as long as you hold B |
-| S | Spread gun | Five pellets in a fan. The better, the more pellets |
-| F | Fire gun | Balls of fire that fly in curls and burn through whatever they meet |
-| M | Machine gun | The stream of the rifle, twice as fast |
-| L | Laser | A long beam that goes through everybody in its way |
-| C | Crusher | Slow rockets that gather speed, and blow up a whole group |
-| H | Homing gun | Pairs of small rockets that look for somebody themselves |
+| P | Twin pistols | Left, right, left. What Rusk starts with; aim for the head |
+| S | Shotgun | Five pellets in a fan. What Vey starts with. The better, the more pellets. Up close it leaves half a man, or nothing |
+| a blade | Saw ripper | Throws a saw blade that cuts through everybody in its way, bounces off the walls and comes back |
+| M | Machine gun | Twice as fast as the pistols, for as long as you hold B |
+| A | Army rifle | Bursts of three. Each round goes through one body and into the next |
+| B | Bazooka | Rockets that gather speed, and blow up a whole group |
+| R | Rotary gun | Needs a moment to spin up; after that nothing stays whole in front of it |
 | G | Grenade gun | Shells that fly in an arc, bounce, and burst |
+
+Lead, steel and powder, nothing else.
+
+**Every bullet moves the body it hits.** The head snaps back, the belly folds, a shoulder is spun round, depending on where it went in and from which side, and the body is pushed
+the way the shot was going. While that lasts an ordinary enemy can't walk or shoot, so a stream of bullets keeps somebody busy until he drops. The big ones are only shaken. This is part of the game itself
+and works with every amount of blood.
 
 Three more badges have signs on them: **rapid fire** until you are hit, a **barrier** that throws back whoever you run into, and **one more life**.
 
 ## Who is in the way
 
 The company's soldiers guard the place, and there are more of them than aliens: about 50 posted in every stage, and more who run in from both sides.
-An ordinary one falls to a single shot, is thrown back, and stays where he lands. Each kind shows what it is about to do, shoots seldom, and its shots are slow enough to
+An ordinary one falls to one or two shots, is thrown back, and stays where he lands. Each kind shows what it is about to do, shoots seldom, and its shots are slow enough to
 jump over.
 
 | | |
@@ -92,15 +98,16 @@ How much of it there is, you choose: press START and then A, at any time, or go 
 | GORE | |
 |---|---|
 | OFF | None at all. Whoever falls is gone with a puff |
-| BLOODY | How the game starts. Wounds bleed, blood sticks to walls and floors, bodies stay where they fell, and the blade can take a head |
-| BRUTAL | Much more of it, and people come apart |
+| BLOODY | Wounds bleed, blood sticks to walls and floors, bodies stay where they fell, and now and then a head or an arm comes off |
+| BRUTAL | How the game starts. Much more of it, and people come apart |
 
 - **It stays.** Blood and bodies are painted into the ground itself, not drawn on top. So there is no limit to how much of it a screen can hold, and it is there until you have left it behind.
 - **It flows.** It comes in strokes, as the heart beats, weaker each time. Pools spread, run over the edge and drip on whatever is below. Step into one and you leave footprints,
   and the more you fight up close, the redder your soldiers get.
-- **The weapon decides,** on BRUTAL. The laser cuts people in half: either the legs stay standing for a moment, or the upper half crawls on. The blade takes heads, and the body stands there
-  for a while. The spread gun takes a head or an arm from afar, and half the body or all of it up close. Rockets, grenades and bare hands leave only pieces. Who burns runs
-  around until he drops, and doesn't bleed, because fire closes a wound. Land on somebody who isn't quite dead and that's that.
+- **The weapon decides,** on BRUTAL, and where it hit, and from how near. A pistol shot to the head takes it off. The shotgun takes a head or an arm from afar, and half the body or all of it up close. The saw takes what is
+  at its height: the head, or it goes through the middle, and then either the legs stay standing for a moment or the upper half crawls on. Rockets, grenades and bare hands leave only pieces: heads, arms, legs, ribs, guts.
+- **The dead can be shot to pieces.** Whoever is dead but still on his feet is held up by the bullets that go on hitting him: he jerks with each one, and each one may tear off some more, first the head or an arm,
+  then what is left of the arms, then everything above the belt. He can be kept in the air the same way. The big ones burst in the end. Land on somebody who isn't quite dead and that's that.
 - **Machines don't bleed,** and neither do the first two giants. Everything that lives does.
 - **It is only a picture.** Nobody who is dead is in your way, and the bot below was hit about as often with each setting. With two consoles each player chooses for themselves; there, bodies
   fall at once instead of staggering on.
@@ -121,12 +128,12 @@ How much of it there is, you choose: press START and then A, at any time, or go 
 
   | The partner carries | Your shots |
   |---|---|
-  | Rifle, machine gun | come faster |
-  | Spread gun | get two more pellets every third time |
-  | Fire gun | set enemies on fire |
-  | Laser | go through one more enemy |
-  | Crusher | burst at every sixth hit |
-  | Homing gun | bring a rocket with every eighth |
+  | Pistols, machine gun | come faster |
+  | Shotgun | get two more pellets every third time |
+  | Saw ripper | bring a saw blade with every eighth |
+  | Army rifle | go through one more enemy |
+  | Bazooka | burst at every sixth hit |
+  | Rotary gun | hit harder |
   | Grenade gun | bring a grenade with every eighth |
 
 - **Being shot at pays.** A shot that passes close charges the Skyfire. Killing things near shots turns those shots into gold.
@@ -164,15 +171,16 @@ alone.
 
 `test/all.sh` runs everything below. It was run again and again, each time on a fixed game, until a whole round found nothing:
 
-- **Every picture.** 179,000 pictures from every stage and giant were compared with what they should be, on Normal and Hard: every point of the ground
+- **Every picture.** 178,000 pictures from every stage and giant were compared with what they should be, on Normal and Hard: every point of the ground
   with the map, every spot of blood with what was painted, and every tile and place of every figure, blast and badge with the art on the cartridge. More than a fifth of them with the ground shaking
   all the time. None was wrong.
 - **Every move.** Every gun crosses the screen and hits, every badge does what it says, each kind of soldier in all seven stages, rip, parry, Overdrive, all eight weapon
-  links, the lives and the end of every giant: 64 of 64 do what they should. Among them each kind of death with each amount of blood, and changing the amount in the middle of a fight.
-- **Whole games.** A bot played six games from the title to an ending, with normal damage. It took 11 to 14 minutes each, on Normal and on Hard, and none had a game over.
+  links, the lives and the end of every giant: 72 of 72 do what they should. Among them how bullets
+  move the living and shred the dead, each kind of death with each amount of blood, and changing the amount in the middle of a fight.
+- **Whole games.** A bot played six games from the title to an ending, with normal damage. It took 11 to 16 minutes each, on Normal and on Hard, and none had a game over.
 - **First try, nine each.** Every stage and every giant nine times on Normal and nine times on Hard, three of them with each amount of blood: the bot won all 252. On Normal a stage
-  cost it three to four hits on average, on Hard ten, and which amount of blood it was made no difference to speak of.
-- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 3 to 4 in 1000 without blood, 11 to 16 in 1000 with it.
+  cost it three to four hits on average, on Hard nine, and which amount of blood it was made no difference to speak of.
+- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 2 to 5 in 1000 without blood, 19 to 27 in 1000 with it.
 - **Two consoles.** Twelve linked games, crystals up to 100 ppm apart: both sides stayed the same at every step that was compared, though each had its own amount of blood.
 - **Saves.** The power was cut at each byte of a save: the old or the new game was always there.
 - **The Chromatic's core.** A few seconds from three places in every stage, and from every giant, up to BRUTAL: nothing was drawn at a moment when the console would drop it.

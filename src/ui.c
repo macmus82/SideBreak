@@ -27,7 +27,7 @@ void save_med(void) BANKED { set_(6, &med, sizeof med); }
 u8 medals(void) BANKED { u8 n = 0; u16 g = med.got; while (g) { n += (u8)g & 1; g >>= 1; } return n; }
 void ui_home(void) BANKED { alone = lk_why = 0; if (!get_(0, &sv, sizeof sv)) memset(&sv, 0, sizeof sv); }                 /* the game for one is the one to go on with */
 void ui_boot(void) BANKED {
-  black = 1; memset(at_, 1, 4); memset(seq_, 0, 4); ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC; seq_[1] = 0; } if (!get_(6, &med, sizeof med)) memset(&med, 0, sizeof med); opt = rec.opt; gore_opt(); mus_on = opt & O_MUSIC ? 1 : 0;
+  black = 1; memset(at_, 1, 4); memset(seq_, 0, 4); ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC | O_BRUTAL; seq_[1] = 0; } if (!get_(6, &med, sizeof med)) memset(&med, 0, sizeof med); opt = rec.opt; gore_opt(); mus_on = opt & O_MUSIC ? 1 : 0;
   vq(ART(FX), 0x8200, 32); now_(); vq(ART(FX)+512, 0x8400, 64); now_();
 }
 
