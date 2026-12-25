@@ -2,7 +2,7 @@
 #include "ui_in.h"
 #include "story.h"
 /* Title, story, menus and the cartridge's memory. */
-u8 dirty_[18], black;
+u8 dirty_[18], black, first;                                /* first: who goes first */
 /* the pictures from a to b (PIC_ names) with their words */
 void ui_story(u8 a, u8 b) BANKED { u8 i; for (; a <= b; a++) { picture(a); lit_(); for (i = st_first[a-1]; i != st_first[a]; i++) if (page(st_page[i], 13)) { dark_(); return; } dark_(); } }
 
@@ -27,7 +27,7 @@ void save_med(void) BANKED { set_(6, &med, sizeof med); }
 u8 medals(void) BANKED { u8 n = 0; u16 g = med.got; while (g) { n += (u8)g & 1; g >>= 1; } return n; }
 void ui_home(void) BANKED { alone = lk_why = 0; if (!get_(0, &sv, sizeof sv)) memset(&sv, 0, sizeof sv); }                 /* the game for one is the one to go on with */
 void ui_boot(void) BANKED {
-  black = 1; memset(at_, 1, 4); memset(seq_, 0, 4); ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC | O_BRUTAL; seq_[1] = 0; } if (!get_(6, &med, sizeof med)) memset(&med, 0, sizeof med); opt = rec.opt; gore_opt(); mus_on = opt & O_MUSIC ? 1 : 0;
+  black = 1; first = 0; memset(at_, 1, 4); memset(seq_, 0, 4); ui_home(); if (!get_(2, &rec, sizeof rec)) { memset(&rec, 0, sizeof rec); rec.opt = O_SHAKE | O_FLASH | O_MUSIC | O_BRUTAL; seq_[1] = 0; } if (!get_(6, &med, sizeof med)) memset(&med, 0, sizeof med); opt = rec.opt; gore_opt(); mus_on = opt & O_MUSIC ? 1 : 0;
   vq(ART(FX), 0x8200, 32); now_(); vq(ART(FX)+512, 0x8400, 64); now_();
 }
 
@@ -85,6 +85,20 @@ FN u8 mission_(void) {
     do tick_(); while (!KEYS); k = KEYS; if (k & J_LEFT) { i = i ? i-1 : rec.open-1; sfx(S_MOVE); } if (k & J_RIGHT) { i++; if (i >= rec.open) i = 0; sfx(S_MOVE); } if (k & OKAY) { sfx(S_OK); stage = i; return 1; } if (k & J_B) { sfx(S_BACK); return 0; }
   }
 }
+/* who goes first: both of them full length, and the one who isn't chosen stands in the dark. The left half has palettes 0-3, the right one 4-6. 0: back */
+static const char *const who_t[2] = { "Twin pistols, rams,\none heart more.", "Shotgun, and phases\nthrough anything." };
+FN u8 who_(void) {
+  u8 i = first, q, k, go = 0, lv[2]; u16 *b = (u16 *)bgp; picture(PIC_CHOOSE); memcpy(b+28, want+28, 8); lv[0] = lv[1] = 0; black = 0;
+  while (1) {
+    clear(12, 6); if (i) { put(11, 12, '{', TXT); bold(13, 12, "VEY", TXT); put(17, 12, '}', TXT); } else { put(1, 12, '{', TXT); bold(3, 12, "RUSK", TXT); put(8, 12, '}', TXT); }
+    print(1, 14, who_t[i], TXT); print(1, 17, "SELECT: swap later", TXT);
+    do {
+      for (q = 0; q != 2; q++) { k = q == i ? 8 : go ? 0 : 3; if (lv[q] != k) { if (lv[q] < k) lv[q]++; else lv[q]--; for (k = q ? 16 : 0; k != (q ? 28 : 16); k++) b[k] = want[k] == txt_pal[0] ? txt_pal[0] : lit(want[k], lv[q]); pal_new = P_BG; } }
+      tick_(); if (go && !--go) { dark_(); return 1; }
+    } while (go || !KEYS);
+    if (KEYS & (J_LEFT | J_RIGHT)) { i = KEYS & J_RIGHT ? 1 : 0; sfx(S_MOVE); } else if (KEYS & OKAY) { first = i; go = 24; sfx(S_TAG); } else if (KEYS & J_B) { sfx(S_BACK); dark_(); return 0; }
+  }
+}
 FN u8 menu(u8 link) {
   static u8 i; u8 l[8], n, r; static const u8 dl[2] = { M_EASY, M_HARD };
   while (!link || co) {
@@ -93,7 +107,7 @@ FN u8 menu(u8 link) {
     if (r == M_OPT) { options(); continue; }
     if (r == M_BOOK) { book(); picture(PIC_TITLE); clear(15, 3); lit_(); continue; }
     if (r == M_PICK && !mission_()) continue;
-    if (r == M_CONT) diff = sv.diff; else if (r != M_LINK) { u8 q = pick_(dl, 2, diff); if (q == 255) continue; diff = q; }
+    if (r == M_CONT) diff = sv.diff; else if (r != M_LINK) { u8 q = pick_(dl, 2, diff); if (q == 255) continue; diff = q; if (!link && !who_()) { picture(PIC_TITLE); clear(15, 3); lit_(); continue; } }
     return r;
   }
   return 255;

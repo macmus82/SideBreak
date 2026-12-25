@@ -158,7 +158,7 @@ class Mat:
     def __init__(s, idx, t1=.42, t2=.74, pri=1., rgb=None, ov=0, spec=0., glow=0.): s.idx, s.t1, s.t2, s.pri, s.rgb, s.ov, s.spec, s.glow = idx, t1, t2, pri, rgb, ov, spec, glow
 
 
-def pixels(pr, o, mats, P, w, h, ss, cover=.45, edge=2.2, outline=True, bias=0., amb=.30):
+def pixels(pr, o, mats, P, w, h, ss, cover=.45, edge=2.2, outline=True, bias=0., amb=.30, both=0.):
     """-> index picture (0 = clear, 1..3 first palette, 5..7 second palette). Colour 1 is the darkest: also the outline"""
     n = ss*ss
     A = pr.reshape(h, ss, w, ss).transpose(0, 2, 1, 3).reshape(h, w, n)
@@ -176,13 +176,14 @@ def pixels(pr, o, mats, P, w, h, ss, cover=.45, edge=2.2, outline=True, bias=0.,
             v = (amb+(1-amb)*np.clip(q[:, 0], 0, 1)*(.35+.65*q[:, 2]))*(.45+.55*q[:, 1])+bias
             v = v.mean(); img[y, x] = M.idx[0] if v < M.t1 else M.idx[1] if v < M.t2 else M.idx[2]
             D[y, x] = O[y, x][hit][:, 3].min()
-    if edge:                                       # a dark line where something stands in front of something else
+    if edge:                                       # a dark line where something stands in front of something else; both: from this distance on, the second palette's things get one too
         o2 = img.copy()
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
             S = np.full_like(D, 1e9); I = np.zeros_like(img)
             S[max(0, -dy):h-max(0, dy), max(0, -dx):w-max(0, dx)] = D[max(0, dy):h+min(0, dy), max(0, dx):w+min(0, dx)]
             I[max(0, -dy):h-max(0, dy), max(0, -dx):w-max(0, dx)] = img[max(0, dy):h+min(0, dy), max(0, dx):w+min(0, dx)]
             o2[(img > 0) & (I > 0) & (D-S > edge) & (img < 5)] = 1
+            if both: o2[(img > 4) & (I > 0) & (D-S > both)] = 1
         img = o2
     if outline: img = ring(img)
     return img

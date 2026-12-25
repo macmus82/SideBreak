@@ -1,6 +1,6 @@
 """Every move that has a rule of its own, tried out one at a time: does it do what it should? moves.py [folder for pictures] [names]
 Each case plays the real stage, waits for (or prepares) the situation, presses the buttons and looks at what became of it."""
-import sys
+import os, re, sys
 from concurrent.futures import ProcessPoolExecutor as Pool
 from gb import *
 W = 'PISTOL SHOTGUN RIPPER MACHINE RIFLE BAZOOKA ROTARY GRENADE'.split()
@@ -252,7 +252,7 @@ def jolt(go, kind='guard', stage=1, seg=0):
                 g.set('en', 100, i, 'hp'); g.set('en', 0, i, 'stun'); x0 = X()
                 g.run(1, ('r' if d > 0 else 'l') if g.get('pl', c, 'dir') != (d < 0) else 'b' if abs(d) > 30 else 'l' if d > 0 else 'r'); g.set('pl', w, c, 'wpn')
                 if g.get('en', i, 'jolt') > 1:
-                    n += 1; dx = (X()-x0+32768 & 65535)-32768; far = max(far, abs(dx)); seen += first <= g.get('en', i, 'shown') < first+3; back &= dx == 0 or big or (dx > 0) == (d > 0) or abs(d) < 14
+                    n += 1; dx = (X()-x0+32768 & 65535)-32768; far = max(far, abs(dx)); seen += first <= g.get('en', i, 'shown') < first+3; back &= dx == 0 or big or (dx > 0) == (d > 0) or abs(d) < 14 or g.get('en', i, 'jolt') > 8      # 9: the bullet has only just come in, that was still his own step
                     if len(L) < 40 and n % 4 == 1: pic(g, L)
         what[W[w]] = (n, far, seen); ok &= back and (n > 20 and seen > n*.5 and far > 128 if not big else far < 320 and (not n or seen > n*.4))
     return ok and sum(v[0] > 20 for v in what.values() if v != 'nobody') >= 3, dict(steps_px256_bent=what), L, g
@@ -281,7 +281,7 @@ def shred(w):
             if g.get('gst') == 7: break
             for i in range(12):
                 now = (g.get('cs_', i) & 15, g.get('cv_', i), g.get('ct_', i)) if g.get('en', i, 'kind') and g.get('cs_', i) and g.get('cv_', i) < 6 else None; o = was[i]; was[i] = now      # 255: nothing is left of him
-                if o and now and now[1] != o[1] and now[2] >= o[2] or (o and now and now[0] == 3 and o[0] == 5): k = N[o[1]]+'-'+N[now[1]]; steps[k] = steps.get(k, 0)+1; wrong += now[1] not in may[o[1]]; more += 1; len(L) < 40 and pic(g, L)
+                if o and now and now[1] != o[1] and (now[2] >= o[2] or (now[0] == 3 and o[0] == 5)): k = N[o[1]]+'-'+N[now[1]]; steps[k] = steps.get(k, 0)+1; wrong += now[1] not in may[o[1]]; more += 1; len(L) < 40 and pic(g, L)
     return more >= (12 if w != 4 else 5) and not wrong, dict(torn=steps, wrong=wrong), L, g
 def switch(stage, boss):
     """START, then A: brutal, off, bloody, brutal. Off wipes away every stain there is, and it all stays as it was chosen"""
@@ -295,7 +295,20 @@ def switch(stage, boss):
     pic(g, L); return was > 1 and [x[:2] for x in o] == [(0, 32), (1, 0), (2, 16)] and not o[0][2] and g.get('gore') == 2, dict(cells_before=was, gore_opt_cells=o, after=bled(g)), L, g
 
 
-CASES = {'rip-heavy': (rip, 'heavy', 5, 9), 'rip-brute': (rip, 'brute', 5, 7), 'stagger': (stagger,), 'parry': (parry,), 'cover': (cover,), 'fever': (fever,), **{'link-'+W[w].lower(): (link, w) for w in range(8)}, **{'gun-'+W[w].lower(): (gun, w) for w in range(8)}, **{'better-'+W[w].lower(): (gun, w, 2) for w in range(8)}, 'lives0': (lives, 0), 'lives2': (lives, 2), 'rapid': (badge, 9), 'barrier': (badge, 10), 'one-up': (badge, 11), **{f'troops{n}': (troops, n) for n in range(1, 8)}, **{f'giant{n}': (giant, n) for n in range(1, 8)}, **{f'dead{n}': (dead, n) for n in range(1, 8)}, 'drop': (drop,), **{f'gore-{n}': (ways, i) for i, n in enumerate(('off', 'bloody', 'brutal'))}, **{f'recoil-{n}': (jolt, i) for i, n in enumerate(('off', 'bloody', 'brutal'))}, 'recoil-heavy': (jolt, 1, 'heavy', 5, 9), **{'shred-'+W[w].lower(): (shred, w) for w in (0, 3, 4, 6)}, 'switch-stage': (switch, 2, 0), 'switch-up': (switch, 3, 0), 'switch-giant': (switch, 0, 6), 'switch-ice': (switch, 5, 0)}
+def pose(who):
+    """left alone for a moment, they turn to the player and stand there, proud; one button and they are ready again, and they never do it while running or shooting"""
+    P = int(re.search(r'PIC_PROUD (\d+)', open(os.path.join(ROOT, 'build', 'gen', 'assets.h')).read())[1]); g, b = begin(1); L = []; f = lambda: g.get('mshown', who) in (P, P+1)
+    def go(n, k=''):
+        o = 0
+        for _ in range(n):
+            for i in range(12): g.set('en', 0, i, 'kind')
+            g.run(1, set(k)); o += f()
+        return o
+    go(40)
+    if who: g.tap('e'); go(60)
+    run = go(60, 'r')+go(60, 'l'); fire = go(120, 'b'); go(20); early = go(20); go(160); still = f(); pic(g, L); go(4, 'b'); ready = not f(); pic(g, L); up = go(150, 'u'); pic(g, L)
+    return not run and not fire and not early and still and ready and not up, dict(running=run, shooting=fire, early=early, still=still, ready=ready, looking_up=up), L, g
+CASES = {'pose-rusk': (pose, 0), 'pose-vey': (pose, 1), 'rip-heavy': (rip, 'heavy', 5, 9), 'rip-brute': (rip, 'brute', 5, 7), 'stagger': (stagger,), 'parry': (parry,), 'cover': (cover,), 'fever': (fever,), **{'link-'+W[w].lower(): (link, w) for w in range(8)}, **{'gun-'+W[w].lower(): (gun, w) for w in range(8)}, **{'better-'+W[w].lower(): (gun, w, 2) for w in range(8)}, 'lives0': (lives, 0), 'lives2': (lives, 2), 'rapid': (badge, 9), 'barrier': (badge, 10), 'one-up': (badge, 11), **{f'troops{n}': (troops, n) for n in range(1, 8)}, **{f'giant{n}': (giant, n) for n in range(1, 8)}, **{f'dead{n}': (dead, n) for n in range(1, 8)}, 'drop': (drop,), **{f'gore-{n}': (ways, i) for i, n in enumerate(('off', 'bloody', 'brutal'))}, **{f'recoil-{n}': (jolt, i) for i, n in enumerate(('off', 'bloody', 'brutal'))}, 'recoil-heavy': (jolt, 1, 'heavy', 5, 9), **{'shred-'+W[w].lower(): (shred, w) for w in (0, 3, 4, 6)}, 'switch-stage': (switch, 2, 0), 'switch-up': (switch, 3, 0), 'switch-giant': (switch, 0, 6), 'switch-ice': (switch, 5, 0)}
 def one(a):
     n, out = a; f, *q = CASES[n]
     try: ok, what, L, g = f(*q)

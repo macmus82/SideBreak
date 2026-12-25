@@ -26,6 +26,19 @@ Who is in front at the end decides how it ends. Find all seven hidden logs and i
 
 ![Pictures from the story](docs/img/story.png)
 
+## Choose your soldier
+
+![The choice at the start: Rusk or Vey; and how each of them stands when left alone](docs/img/choose.png)
+
+Every new game asks who goes in first. The other one stays with you, one tap on SELECT away.
+
+| | |
+|---|---|
+| **Sgt. Bram Rusk** | Bare arms, a red headband and a jaw like a brick. Twin pistols, one heart more, and he rams through whatever is in the way |
+| **Cpl. Ilse Vey** | Long fair hair, a teal flight suit and nerves of steel. A shotgun, and she phases through anything |
+
+Leave them alone for a moment and they turn to you and pose: he with his legs planted wide and the gun held high, she with a hand on her hip. One button and they are ready again.
+
 ## Controls
 
 | Input | What happens |
@@ -116,7 +129,7 @@ How much of it there is, you choose: press START and then A, at any time, or go 
 
 ![A rip, a parry, the barrier, Overdrive, back on your feet, the armoury, an upgrade, three doors](docs/img/moves.png)
 
-- **Two soldiers in one life.** Rusk is tough and rams; Vey is quick and slips through things. Swap at any moment, and the swap itself is an attack.
+- **Two soldiers in one life.** You choose who goes first. Rusk is tough and rams; Vey is quick and slips through things. Swap at any moment, and the swap itself is an attack.
   When one falls the other one takes over. When both are down you get up again where you are, four times in a stage on Normal and twice on Hard, and every 1-UP badge is one more.
 - **Health instead of one-hit deaths**, checkpoints, and as many tries as you need. On Normal a fall into a pit costs no health.
 - **Stagger and rip.** Wear a big one down and it reels. Tap B and your soldier leaps at it, tears it apart, is healed, and is thrown back into the air. Giants reel too:
@@ -175,12 +188,13 @@ alone.
   with the map, every spot of blood with what was painted, and every tile and place of every figure, blast and badge with the art on the cartridge. More than a fifth of them with the ground shaking
   all the time. None was wrong.
 - **Every move.** Every gun crosses the screen and hits, every badge does what it says, each kind of soldier in all seven stages, rip, parry, Overdrive, all eight weapon
-  links, the lives and the end of every giant: 72 of 72 do what they should. Among them how bullets
+  links, the lives, the pose of each soldier and the end of every giant: 74 of 74 do what they should. Among them how bullets
   move the living and shred the dead, each kind of death with each amount of blood, and changing the amount in the middle of a fight.
-- **Whole games.** A bot played six games from the title to an ending, with normal damage. It took 11 to 16 minutes each, on Normal and on Hard, and none had a game over.
+- **Who goes first.** Rusk and Vey were each chosen in all four modes that ask: the right one came in every time, 8 of 8.
+- **Whole games.** A bot played six games from the title to an ending, with normal damage. It took 12 to 14 minutes each, on Normal and on Hard, and none had a game over.
 - **First try, nine each.** Every stage and every giant nine times on Normal and nine times on Hard, three of them with each amount of blood: the bot won all 252. On Normal a stage
   cost it three to four hits on average, on Hard nine, and which amount of blood it was made no difference to speak of.
-- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 2 to 5 in 1000 without blood, 19 to 27 in 1000 with it.
+- **Speed.** The game always keeps its speed. When a moment is too full a picture is skipped: 2 to 4 in 1000 without blood, 20 to 24 in 1000 with it.
 - **Two consoles.** Twelve linked games, crystals up to 100 ppm apart: both sides stayed the same at every step that was compared, though each had its own amount of blood.
 - **Saves.** The power was cut at each byte of a save: the old or the new game was always there.
 - **The Chromatic's core.** A few seconds from three places in every stage, and from every giant, up to BRUTAL: nothing was drawn at a moment when the console would drop it.
@@ -208,6 +222,7 @@ The tests need the SameBoy core as a library: `test/sameboy_core/build.sh <SameB
 |---|---|
 | `test/all.sh` | everything below except the last one, with some blood and with all of it |
 | `test/moves.py` | every move, every gun, every kind of soldier and every giant's end, one at a time: does it do what it should? |
+| `test/who.py` | the choice at the start: each soldier, in every mode that asks |
 | `test/ground.py` | compares every point of the ground on the screen with the map, picture by picture; `SHAKE=1` lets the ground shake all the time, `GORE=0`, `1` or `2` sets the blood |
 | `test/figures.py` | compares every figure, blast and badge with its art on the cartridge, picture by picture |
 | `test/camp.sh` | six whole games at once |

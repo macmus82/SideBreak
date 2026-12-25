@@ -1,5 +1,5 @@
 #!/bin/bash
-# Everything, two independent halves at the same time, each part on many cores: every move, every way through the menus, every point of the ground (and once more
+# Everything, two independent halves at the same time, each part on many cores: every move, every way through the menus, each of the two soldiers, every point of the ground (and once more
 # from the middle of the stages, with the ground shaking all the time), every piece of every figure, the plug
 # pulled at each byte of a save, two consoles, the bot on every stage and giant, whole games. With some blood, with all of it, and the ground once without. all.sh [folder] [camp: whole games too]
 cd "$(dirname "$0")/.."; O=${1:-build/round}; case "$O" in /*) ;; *) O="$PWD/$O";; esac; [ -n "$HALF" ] || { rm -rf "$O"; mkdir -p "$O"; cp build/sidebreak.gbc build/code.noi src/sb.h "$O/"; }; P="nice build/venv/bin/python"; bad=0
@@ -14,6 +14,7 @@ $P test/moves.py "$O/moves" > "$O/moves.txt" 2>&1; r=$?; say "moves: $(grep -c '
 flow() { $P test/flow.py "$O/flow_$1.png" "$@" > "$O/flow_$1.txt" 2>&1; }
 flow new 9000 90 & flow run 6000 60 & flow rush 9000 90 & flow pick 2500 60 & flow book 1800 60 127 7 & for j in $(jobs -p); do [ "$j" = "$camp" ] || wait "$j"; done
 for m in new run rush pick book; do grep -q "'tiles': 0, 'palettes': 0, 'sprites': 0,.*'wild': 0,.*'over': 0,.*'torn': 0" "$O/flow_$m.txt" && ! grep -q 'does not fall' "$O/flow_$m.txt"; say "flow $m" $?; done
+$P test/who.py "$O/who" > "$O/who.txt" 2>&1; r=$?; say "choose your soldier: $(grep -c '^ok' "$O/who.txt") of 8" $r
 k=(); for i in 0 1 2 3 4 5 6 7; do $P test/save.py $i 8 > "$O/save$i.txt" 2>&1 & k+=($!); done; e=0; for j in "${k[@]}"; do wait "$j" || e=1; done; say "saves" $e
 nice test/links.sh "$O/links" > "$O/links.txt" 2>&1; r=$?; say "two consoles: $(grep -l '^ok' "$O"/links/*.txt | wc -l | tr -d ' ') of 12" $r
 fi

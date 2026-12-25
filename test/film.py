@@ -1,14 +1,16 @@
 """Films real play, picture and sound: film.py <out.mp4> <clip>...
-clip = s<stage>:<piece>:<seed>:<skip>:<seconds>[:w=<weapon>,<weapon>][:storm][:charge][:vey][:gore=0|1|2]   or  g<giant>:0:...  or  title:<seconds>  or  story:<seconds>
+clip = s<stage>:<piece>:<seed>:<skip>:<seconds>[:w=<weapon>,<weapon>][:storm][:charge][:vey][:gore=0|1|2]   or  g<giant>:0:...  or  title:<seconds>  or  choose:<seconds>  or  story:<seconds>
 (skip: seconds of play before the camera runs; storm: the giant is brought to its storm when the camera starts; charge: the Skyfire is ready)"""
 import subprocess, sys, tempfile, wave
 from bot import *
 R = 48000; FPS = 8388608/2/70224
 def care(g): [g.set('pl', max(2, g.get('pl', i, 'hp')), i, 'hp') for i in (0, 1)]
 def film(c, path):
-    q = c.split(':'); g = GB(rate=R, boot=0); b = None; story = q[0] == 'story'; sec = float(q[1] if q[0] in ('title', 'story') else q[4])
+    q = c.split(':'); g = GB(rate=R, boot=0); b = None; story = q[0] == 'story'; pick = q[0] == 'choose'; sec = float(q[1] if q[0] in ('title', 'choose', 'story') else q[4])
     if q[0] == 'title': g.run(210)
-    elif story: g.run(330); g.tap('s'); g.run(24); g.tap('a'); g.run(60); g.tap('a'); g.run(40)
+    elif story or pick:
+        g.run(330); g.tap('s'); g.run(24); g.tap('a'); g.run(60); g.tap('a'); g.run(130)
+        if story: g.tap('a'); g.run(40)
     else:
         n, k = int(q[0][1:]), q[0][0]
         for _ in range(230): g.set('dbg_stage', n if k == 's' else 0); g.set('dbg_boss', n if k == 'g' else 0); g.set('dbg_seg', int(q[1])); g.run(1)
@@ -26,6 +28,7 @@ def film(c, path):
     for f in range(n):
         if b: care(g); g.hold(b.think() if g.get('wy') == 128 else '')
         elif story: g.hold('a' if f % 330 > 326 else '')
+        elif pick: g.hold('r' if f % 180 in range(80, 84) else 'l' if f % 180 in range(160, 164) else '')
         g.run(1); p.stdin.write(g.shot().tobytes())
     k = L.m_an(g.m); L.m_aud(g.m, None, 0); p.stdin.close(); p.wait(); x = buf[:k]; e = np.minimum(1, np.minimum(np.arange(k), np.arange(k)[::-1])/2400)[:, None]
     w = wave.open(path+'.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(R); w.writeframes((x*e*1.6).clip(-32768, 32767).astype(np.int16).tobytes()); w.close()

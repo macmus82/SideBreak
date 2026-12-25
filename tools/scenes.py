@@ -21,6 +21,9 @@ def snap(P, w, h, ax, ay, yaw, pitch, L, far, persp=0.):
     return pr, o
 
 
+def near_(mid):
+    """where a face has its eyes and lips: no lines round those"""
+    return mx(np.isin(mid, (LIPS, EYE, LASH, STUB, IRIS)).astype(np.uint8), 5) > 0
 class Pic:
     def __init__(s, w=160, h=96, seed=1):
         s.w, s.h = w, h; s.r = np.random.default_rng(seed); s.I = np.zeros((h*SS, w*SS, 3)); s.hit = np.zeros((h*SS, w*SS)); y, x = np.mgrid[0:h*SS, 0:w*SS]; s.x = (x+.5)/SS; s.y = (y+.5)/SS
@@ -66,15 +69,15 @@ class Pic:
         return s
     def fog(s, y0, y1, c, k=1., seed=5):
         n = s.noise(50, 9, seed, 3); m = np.clip((s.y-y0)/(y1-y0), 0, 1)*(.55+.9*(n-.2)); return s.lay(np.clip(m, 0, 1)*k, c)
-    def cel(s, m, tones, ax, ay, yaw=0, pitch=4, key=(-.6, .5, .6), t=(.34, .66), line=TX, rim=None, rimdir=(1, -.2, .3), rimk=.62, wd=1.1, inner=1.6, keep=1.2, fade=None):
+    def cel(s, m, tones, ax, ay, yaw=0, pitch=4, key=(-.6, .5, .6), t=(.34, .66), line=TX, rim=None, rimdir=(1, -.2, .3), rimk=.62, wd=1.1, inner=1.6, keep=1.2, fade=None, own={}):
         """the same, but each stuff has just three flat tones and there is a dark line round everything: for pictures where colours are scarce.
-        rim: colour of the light from behind; fade: (y0, y1), between them the figure sinks into the dark"""
+        own: stuffs with limits t of their own; rim: colour of the light from behind; fade: (y0, y1), between them the figure sinks into the dark"""
         P = m.arr(); L = np.array(key, float); L /= np.linalg.norm(L); pr, o = snap(P, s.w, s.h, ax, ay, yaw, pitch, L, 300.); hit = pr >= 0; mid = P[:, 2].astype(int)[np.maximum(pr, 0)]
         v = np.clip(o[..., 0], 0, 1)*(.25+.75*o[..., 2])*.8+.2*o[..., 1]; pic = np.zeros_like(s.I)
         if wd: n = int(round(wd*SS)); disk = np.hypot(*np.mgrid[-n:n+1, -n:n+1]) <= n; s.lay(dil(hit, disk)*1., line)
-        for i, (a, b, c) in tones.items(): q = hit & (mid == i); pic[q] = np.where((v[q] < t[0])[:, None], np.array(a)/255, np.where((v[q] < t[1])[:, None], np.array(b)/255, np.array(c)/255))
+        for i, (a, b, c) in tones.items(): q = hit & (mid == i); u = own.get(i, t); pic[q] = np.where((v[q] < u[0])[:, None], np.array(a)/255, np.where((v[q] < u[1])[:, None], np.array(b)/255, np.array(c)/255))
         if rim is not None: R = np.array(rimdir, float); R /= np.linalg.norm(R); pic[hit & (o[..., 4:7]@R > rimk) & (o[..., 1] > .55)] = np.array(rim)/255
-        z = np.where(hit, o[..., 3], 1e3); e = hit & (mx(-z, 3) > -z+inner); e |= hit & (mx(mid, 3) != mid) & np.isin(mid, (VISOR, SKIN, HAIR)); pic[e] = np.array(line)/255
+        z = np.where(hit, o[..., 3], 1e3); e = hit & (mx(-z, 3) > -z+inner); e |= hit & (mx(mid, 3) != mid) & np.isin(mid, (VISOR, SKIN, HAIR)) & ~near_(mid); pic[e] = np.array(line)/255
         s.hit = np.maximum(s.hit, hit*keep); s.I = np.where(hit[..., None], pic, s.I)
         if fade: k = np.clip((s.y-fade[0])/(fade[1]-fade[0]), 0, 1)[..., None]*(hit[..., None]); s.I = s.I*(1-k)+np.array(line)/255*k
         return s
@@ -129,65 +132,97 @@ class Pic:
 
 
 # ---------------------------------------------------------------- the two soldiers
-ARM, PLATE, CLOTH, DARK, STEEL, SKIN, GLOW, HAIR, VISOR, GUN, STRAP, BAND, STUB = range(1, 14)
+ARM, PLATE, CLOTH, DARK, STEEL, SKIN, GLOW, HAIR, VISOR, GUN, STRAP, BAND, STUB, LIPS, EYE, LASH, BRASS, IRIS = range(1, 19)
 def ik(a, b, l1, l2, bend):
     """knee or elbow between two points, any direction; bend: which way it sticks out"""
     a, b, n = (np.array(q, float) for q in (a, b, bend)); d = b-a; L = np.linalg.norm(d)+1e-6; D = min(L, l1+l2-.01); u = d/L; k = (l1*l1-l2*l2+D*D)/(2*D); h = math.sqrt(max(l1*l1-k*k, 0)); n = n-u*(n@u); n /= np.linalg.norm(n)+1e-6; return a+u*k+n*h
 STAND = ((3.2, 0, 0), (-3.4, 0, 0))
-def hero(who, legs=STAND, aim=None, lean=5., dz=.4, head=0., look=0., twist=0., hands=None, wind=0., helm=False, m=None, at=(0, 0, 0), sc=1., yaw=0., wide=2.6, gun=True, pack=True, tails=True):
-    """a soldier about 30 units tall. legs: (forward, up, toe) for the left and the right foot; aim: how high the gun points, None: no gun, then
-    hands: where they are (seen from the hips: side, forward, up); twist: turns the chest; look: turns the head. Faces south"""
-    r = who == 'rusk'; b = 1.08 if r else .86; m = m or Model(); m.push(at, yaw=yaw, sc=sc); hz = 13.4-dz
-    for s, (fy, fz, toe) in zip((1, -1), legs):
-        hip = V(s*1.9*b, 0, hz); foot = V(s*wide*b, fy, fz+1.9); kn = ik(hip, foot, 6.4, 6.2, (s*.25, 1, .15)); mid = (hip+kn)/2
-        m.cap(CLOTH, hip, kn, 2.45*b, 1.75*b); m.cap(CLOTH, kn, foot, 1.8*b, 1.3*b); q = kn+(foot-kn)*.55; m.cap(ARM, kn+(foot-kn)*.22, q+(foot-kn)*.2, 1.95*b, 1.6*b); m.ell(PLATE, kn+V(0, .9, .2), (1.5*b, 1.2, 1.8)); m.box(ARM, mid+V(s*1.3*b, .3, .6), (1.1, 1.9*b, 2.2), .7)
-        m.push(foot, tilt=toe); m.box(DARK, (0, 1.1, -.7), (1.6*b, 3.1*b, 1.1), .8); m.cap(DARK, (0, 0, -.4), (0, 0, 1.6), 1.6*b); m.box(STEEL, (0, 3.3*b, -.8), (1.2*b, .8, .7), .4); m.pop()
-    m.push((0, 0, hz), tilt=-lean)
-    m.ell(CLOTH, (0, 0, .4), (3.1*b, 2.4*b, 2.1)); m.box(STRAP, (0, 0, 1.9), (3.2*b, 2.5*b, .75), .4); m.box(STEEL, (0, 2.5*b, 1.9), (.9, .4, .7), .2)
-    for s in (1, -1): m.box(DARK, (s*2.6*b, 1.5*b, 1.3), (.9, .9, 1.3), .3)
-    m.push((0, 0, 2.), yaw=twist)
-    m.ell(CLOTH, (0, 0, 1.6), (2.7*b, 2.1*b, 2.6)); m.box(ARM, (0, 0, 5.8), (4.1*b, 2.7*b, 3.4), 1.9); sh = 8.
-    for s in (1, -1): m.box(PLATE, (s*1.85*b, 2.0*b, 6.5), (1.75*b, 1.15, 2.0), .7, tilt=10); m.box(PLATE, (s*1.1*b, 2.2*b, 3.2), (1.0*b, .7, 1.0), .4)
-    if pack: m.box(DARK, (0, -3.6*b, 5.6), (3.0*b, 1.7, 3.6), .9); m.box(GUN, (0, -4.9*b, 4.4), (2.0*b, .9, 1.6), .4); m.box(GLOW, (-1.7*b, -5.1*b, 7.6), (.7, .5, .7), .2); m.box(GLOW, (1.7*b, -5.1*b, 7.6), (.7, .5, .7), .2)
-    if r: m.tor(STRAP, (0, 0, 5.4), 3.9, .75, roll=48, tilt=0)
-    if aim is not None and gun:
-        a = math.radians(aim); f = V(0, C(a), S(a)); u = V(0, -S(a), C(a)); g = V(-1.2, 2.2, sh-2.2)+f*1.6
-        m.push(tuple(g), tilt=aim); L = 13. if r else 11.5
-        if r:                                                   # a heavy one with a drum
-            m.box(GUN, (0, 2.6, .3), (1.3, 4.8, 1.6), .4); m.cyl(DARK, (0, 3.6, -2.6), 2.5, 1.5, roll=90, rnd=.4); m.cap(GUN, (0, 6, .9), (0, L, .9), 1.05); m.cyl(STEEL, (0, L+.6, .9), 1.5, 1.9, tilt=90); m.cyl(DARK, (0, L+2.2, .9), .9, .5, tilt=90); m.box(STEEL, (0, 8.4, .9), (1.5, 1.6, 1.5), .4); m.box(DARK, (0, -3., -.2), (1.0, 2.2, 1.4), .4); m.box(GUN, (0, 2.6, 2.4), (.5, 2.6, .5), .2); m.box(GLOW, (-1.3, 1.2, .8), (.3, 1.0, .5), .1); m.box(DARK, (0, 8., -1.), (.9, 1.6, .8), .3)
-        else:
-            m.box(GUN, (0, 2.4, .2), (1.0, 4.4, 1.3), .4); m.box(DARK, (0, 2.8, -2.4), (.7, 1.0, 2.0), .3, tilt=12); m.cap(GUN, (0, 6, .5), (0, L, .5), .8); m.cyl(STEEL, (0, L-1., .5), 1.15, 2.6, tilt=90); m.cyl(DARK, (0, L+1.5, .5), .7, .4, tilt=90); m.box(DARK, (0, -2.8, -.2), (.8, 2.4, 1.1), .4); m.cyl(DARK, (0, 1.8, 2.2), .8, 2.2, tilt=90); m.box(GLOW, (-1.1, 1.4, .5), (.3, 1.4, .4), .1)
-        m.pop(); hd = [(1, g+f*7.4-u*.8), (-1, g+f*.4-u*1.7)]
-    else: hd = [(s, V(*h)) for s, h in zip((1, -1), hands or ((5.8*b, .8, -1.2), (-5.8*b, .8, -1.2)))]
-    for s, h in hd:
-        a = V(s*4.9*b, 0, sh-.4); e = ik(a, h, 5.0, 5.0, (s*.9, -.5, -1.2)); m.cap(SKIN if r else CLOTH, a, e, 1.9*b, 1.55*b); q = e+(h-e)*.3; m.cap(SKIN if r else CLOTH, e, h, 1.55*b, 1.2*b); m.cap(ARM, q, e+(h-e)*.82, 1.75*b, 1.55*b); m.ell(DARK, h, 1.5*b)
-    for s in (1, -1): m.ell(PLATE, (s*5.0*b, 0, sh+.5), (2.4*b, 2.7*b, 2.2*b)); m.ell(ARM, (s*5.3*b, 0, sh-.9), (2.1*b, 2.4*b, 1.6*b))
-    m.cap(SKIN if r else CLOTH, (0, .1, sh+.6), (0, .5, sh+3.4), 1.7*b, 1.5); m.push((0, .6, sh+5.2), yaw=look, tilt=head+lean*.8); w = wind
-    if r and not helm: skull(m, True); m.tor(BAND, (0, .1, 1.5), 2.75, .8, tilt=7)
-    elif helm:
-        m.ell(ARM, (0, -.3, .7), (3.1, 3.6, 3.4)); m.ell(PLATE, (0, -1.1, 2.3), (1.9, 2.9, 1.9)); m.ell(VISOR, (0, 1.4, .5), (2.85, 2.4, 1.35)); m.box(DARK, (0, 2.4, -2.), (1.7, 1.3, 1.1), .5); m.cap(PLATE, (-2.9, -1.2, 1.4), (-3.1, -4.2, 3.9), .75, .35); m.cyl(STEEL, (2.95, 0, .3), 1., .5, roll=90); m.cyl(STEEL, (-2.95, 0, .3), 1., .5, roll=90)
-    else: skull(m, False)
-    if r and tails: m.limb(BAND, [(-.3, -2.7, 1.4), (-.5, -5.6, 1.7+w), (-.2, -8.6, .3-w), (-.6, -11.4, .6+w)], 1.1, .5); m.limb(BAND, [(-.2, -2.7, 1.), (-.2, -5.0, -.7+w*.5), (-.5, -7.6, -2.6-w*.4)], .95, .45)
-    m.pop()
-    if not r and tails: m.tor(BAND, (0, .1, sh+2.3), 2.2, 1.0); m.limb(BAND, [(0, -1.8, sh+2.4), (-.4, -5.2, sh+3.+w), (.3, -8.8, sh+1.2-w), (-.3, -12.4, sh+2.4+w), (0, -15.4, sh+.8)], 1.35, .5)
-    m.pop(); m.pop(); m.pop(); return m
-def skull(m, r):
-    """a bare head: Rusk grey and square, Vey with short pale hair and a visor"""
-    m.ell(SKIN, (0, .5, 0), (2.5, 2.75, 3.2), k=.4); m.ell(SKIN, (0, 1.5, -1.9), (1.9 if r else 1.45, 1.6, 1.4 if r else 1.2), k=.6); m.cap(SKIN, (0, 2.9, .5), (0, 3.7, -.6), .5, .65, k=.3)
-    for s in (1, -1): m.ell(SKIN, (s*2.5, -.2, -.3), (.5, .8, 1.))
+PROUD = dict(rusk=dict(legs=((.6, 0, 0), (-.6, 0, 0)), wide=5.6, toes=26, lean=-5, head=5, dz=.5, hold=((-8.6, 2.4, 3.2), 74, -10), hands=((7.4, .4, .6), None)),
+    vey=dict(legs=((2.0, 0, 0), (-.4, 0, 0)), wide=2.5, toes=16, lean=-3, head=2, dz=.2, sway=1.0, hold=((-5.6, 1.6, .6), 80, -20), hands=((4.7, -.3, .9), None)))      # how each of them stands when somebody looks
+def firearm(m, r):
+    """what they carry: his is a machine gun with a drum, hers a slim rifle. Points forward, held at the grip"""
     if r:
-        m.ell(HAIR, (0, -.9, 1.3), (2.75, 2.9, 2.6)); m.ell(STUB, (0, 1.6, -2.3), (2.05, 1.68, 1.2), k=.2); m.box(STUB, (0, 3.2, -1.4), (1.1, .4, .3), .2)
-        for s in (1, -1): m.box(DARK, (s*1.05, 2.95, .55), (.75, .4, .32), .1); m.box(STUB, (s*2.45, .6, -1.2), (.35, .8, 1.2), .2)
+        m.box(GUN, (0, 2.6, .3), (1.3, 4.8, 1.6), .4); m.cyl(DARK, (0, 3.6, -2.6), 2.5, 1.5, roll=90, rnd=.4); m.cap(GUN, (0, 6, .9), (0, 13, .9), 1.05); m.cyl(STEEL, (0, 13.6, .9), 1.5, 1.9, tilt=90); m.cyl(DARK, (0, 15.2, .9), .9, .5, tilt=90); m.box(STEEL, (0, 8.4, .9), (1.5, 1.6, 1.5), .4); m.box(DARK, (0, -3., -.2), (1.0, 2.2, 1.4), .4); m.box(GUN, (0, 2.6, 2.4), (.5, 2.6, .5), .2); m.box(GLOW, (-1.3, 1.2, .8), (.3, 1.0, .5), .1); m.box(DARK, (0, 8., -1.), (.9, 1.6, .8), .3)
     else:
-        m.ell(HAIR, (0, -.7, 1.3), (2.9, 3.1, 2.9)); m.ell(HAIR, (.7, 1.9, 2.9), (2.1, 1.7, 1.1), k=.5, roll=16); m.cap(HAIR, (-1.2, 2.2, 3.), (-2.6, 2.6, 1.4), .8, .3); m.cap(HAIR, (0, -2.6, 2.6), (.4, -4.6, 3.4), 1.1, .25); m.cap(HAIR, (0, -3., .6), (-.2, -4.8, .2), 1.2, .3)
-        m.box(VISOR, (0, 2.1, .55), (2.5, 1.5, .85), .6); m.box(DARK, (0, 1.95, .55), (2.42, 1.5, 1.2), .5); m.box(DARK, (0, -.2, .55), (2.95, 1.8, .6), .4); m.box(DARK, (0, 3.2, -1.75), (.7, .3, .16), .1)
+        m.box(GUN, (0, 2.4, .2), (1.0, 4.4, 1.3), .4); m.box(DARK, (0, 2.8, -2.4), (.7, 1.0, 2.0), .3, tilt=12); m.cap(GUN, (0, 6, .5), (0, 11.5, .5), .8); m.cyl(STEEL, (0, 10.5, .5), 1.15, 2.6, tilt=90); m.cyl(DARK, (0, 13., .5), .7, .4, tilt=90); m.box(DARK, (0, -2.8, -.2), (.8, 2.4, 1.1), .4); m.cyl(DARK, (0, 1.8, 2.2), .8, 2.2, tilt=90); m.box(GLOW, (-1.1, 1.4, .5), (.3, 1.4, .4), .1)
+def hero(who, legs=STAND, aim=None, lean=5., dz=.4, head=0., look=0., twist=0., hands=None, wind=0., helm=False, m=None, at=(0, 0, 0), sc=1., yaw=0., wide=2.6, gun=True, pack=True, tails=True, toes=0., sway=0., hold=None):
+    """a soldier about 30 units tall. legs: (forward, up, toe) for the left and the right foot; aim: how high the gun points, None: no gun, then
+    hands: where they are (seen from the hips: side, forward, up); twist: turns the chest; look: turns the head; toes: how far the feet point outwards;
+    sway: the weight is on one leg; hold: (where, how high it points, to which side) a gun in the right hand alone. Faces south.
+    Rusk: broad, bare arms, an open vest. Vey: slim and long-legged, in a suit that fits, long fair hair"""
+    r = who == 'rusk'; m = m or Model(); m.push(at, yaw=yaw, sc=sc); hz = (13.4 if r else 14.2)-dz; hx = 2.35 if r else 1.6
+    for s, (fy, fz, toe) in zip((1, -1), legs):
+        hip = V(s*hx+sway, 0, hz+s*sway*.35); foot = V(s*wide*(1.08 if r else .86), fy, fz+(1.9 if r else 1.7)); kn = ik(hip, foot, *((6.4, 6.2) if r else (6.8, 6.6)), (s*(.25+toes*.012), 1, .15)); mid = (hip+kn)/2
+        if r:
+            m.cap(CLOTH, hip, kn, 3.0, 2.0); m.ell(CLOTH, mid+V(s*.5, .7, .6), (2.2, 2.4, 3.2), k=.6); m.cap(CLOTH, kn, foot, 2.1, 1.55); q = kn+(foot-kn)*.55; m.cap(ARM, kn+(foot-kn)*.22, q+(foot-kn)*.2, 2.2, 1.8); m.ell(PLATE, kn+V(0, 1.1, .2), (1.7, 1.3, 1.9)); m.box(ARM, mid+V(s*2.2, .1, .2), (1.0, 1.9, 2.0), .6)
+            m.push(foot, tilt=toe, yaw=-s*toes); m.box(DARK, (0, 1.2, -.7), (1.8, 3.4, 1.15), .8); m.cap(DARK, (0, 0, -.4), (0, 0, 2.0), 1.85); m.box(STEEL, (0, 3.7, -.8), (1.35, .8, .7), .4); m.pop()
+        else:
+            m.cap(CLOTH, hip, kn, 2.1, 1.3); m.cap(CLOTH, kn, foot, 1.35, .95); m.ell(CLOTH, kn+(foot-kn)*.3+V(0, -.5, 0), (1.25, 1.35, 2.2), k=.6); m.cap(ARM, kn+(foot-kn)*.12, foot, 1.5, 1.15); m.ell(PLATE, kn+V(0, .8, .3), (1.05, .8, 1.5)); m.tor(STRAP, mid+V(0, .1, -.4), 1.8, .35)
+            m.push(foot, tilt=toe, yaw=-s*toes); m.box(DARK, (0, 1.0, -.8), (1.15, 2.6, .85), .7); m.cap(DARK, (0, 0, -.4), (0, 0, 1.4), 1.2); m.pop()
+    m.push((sway, 0, hz), tilt=-lean, roll=-sway*3)
+    if r:
+        m.ell(CLOTH, (0, 0, .4), (3.7, 2.7, 2.3)); m.box(STRAP, (0, 0, 2.0), (3.6, 2.7, .8), .4); m.box(STEEL, (0, 2.7, 2.0), (1.1, .4, .85), .2)
+        for s in (1, -1): m.box(DARK, (s*3.0, 1.6, 1.2), (.9, .9, 1.4), .3)
+    else:
+        m.ell(CLOTH, (0, -.1, .2), (3.05, 2.35, 2.2)); m.box(STRAP, (0, 0, 1.8), (2.65, 2.0, .5), .4, roll=5); m.box(STEEL, (0, 2.0, 1.8), (.7, .35, .6), .2); m.box(DARK, (-2.9, .2, .6), (.6, 1.0, 1.3), .3)
+    m.push((0, 0, 2.), yaw=twist, roll=sway*4); sh = 8. if r else 7.6; sx = 6.2 if r else 3.75
+    if r:
+        m.ell(SKIN, (0, 0, 1.8), (3.1, 2.3, 3.2)); m.ell(SKIN, (0, -.1, 5.9), (4.9, 2.9, 3.7), k=.8)
+        for s in (1, -1):
+            for z in (.5, 2.1, 3.7): m.ell(SKIN, (s*.95, 2.05+z*.1, z), (.98, .62, .8))
+            m.ell(SKIN, (s*2.15, 2.2, 6.7), (2.3, 1.35, 1.75)); m.ell(SKIN, (s*3.7, -.5, 4.6), (1.6, 2.0, 3.2), k=.6); m.cap(SKIN, (s*3.8, -.3, sh+.6), (s*1.2, -.1, sh+2.6), 1.6, 1.4, k=.5)
+            m.box(ARM, (s*4.0, .3, 3.6), (1.15, 2.9, 3.6), 1., roll=s*9); m.cap(PLATE, (s*3.5, 2.6, 7.6), (s*3.3, 2.7, 1.4), 1.0, .95); m.cap(ARM, (s*3.7, 1.9, 8.4), (s*3.4, -2., 8.8), 1.15)
+        m.box(ARM, (0, -2.5, 5.4), (4.2, .9, 4.0), .8)
+        for i in range(9): t = i/8; m.cap(BRASS, (-3.4+6.6*t, 3.0+1.0*S(PI*t), 8.2-7.2*t), (-2.8+6.6*t, 3.0+1.0*S(PI*t), 9.2-7.2*t), .52, .4)
+        m.limb(STRAP, [(-3.8+6.9*t, 2.7+1.0*S(PI*t), 8.9-7.6*t) for t in np.linspace(0, 1, 7)], .75, .75); m.cap(STEEL, (.3, 3.6, 5.5), (.3, 3.7, 4.7), .5)
+    else:
+        m.ell(CLOTH, (0, 0, 1.6), (1.8, 1.5, 2.9)); m.ell(ARM, (0, -.1, 5.4), (2.95, 1.95, 3.0), k=.8); m.ell(PLATE, (0, .95, 5.7), (2.5, 1.5, 1.7), k=.5); m.box(ARM, (0, 1.5, 3.1), (1.2, .5, 1.1), .4)
+        for s in (1, -1): m.cap(PLATE, (s*2.6, .2, 7.4), (s*1.0, .3, 8.4), .8, .6)
+    if pack:
+        if r: m.box(DARK, (0, -4.6, 5.6), (3.2, 1.7, 3.8), .9); m.box(GUN, (0, -6.0, 4.4), (2.2, .9, 1.7), .4)
+        else: m.box(DARK, (0, -2.7, 4.6), (1.9, 1.1, 2.7), .8); m.box(GUN, (0, -3.7, 4.), (1.2, .5, 1.1), .3)
+        for s in (1, -1): m.box(GLOW, (s*(1.8 if r else 1.1), -6.2 if r else -3.9, 7.4 if r else 6.2), (.6, .5, .6), .2)
+    if aim is not None and gun:
+        a = math.radians(aim); f = V(0, C(a), S(a)); u = V(0, -S(a), C(a)); g = V(-1.2, 2.6 if r else 2.2, sh-2.2)+f*1.6; m.push(tuple(g), tilt=aim); firearm(m, r); m.pop(); hd = [(1, g+f*7.4-u*.8), (-1, g+f*.4-u*1.7)]
+    else:
+        hd = [(s, None if h is None else V(*h)) for s, h in zip((1, -1), hands or ((sx+1.2, .8, -1.2), (-sx-1.2, .8, -1.2)))]
+        if hold: g = V(*hold[0]); m.push(tuple(g), tilt=0, roll=hold[2]); m.push(tilt=hold[1]); firearm(m, r); m.pop(); m.pop(); hd[1] = (-1, g+V(0, .5, -.6))
+    for s, h in hd:
+        a = V(s*sx, 0, sh-.2); l = (5.4, 5.2) if r else (5.0, 5.0); e = ik(a, h, *l, (s*.9, -.5, -1.2)); q = e+(h-e)*.3
+        if r:
+            m.ell(SKIN, a+V(s*.2, 0, .5), (2.7, 2.7, 2.9)); m.cap(SKIN, a, e, 2.2, 1.7); c = (a+e)/2; n = np.cross(e-a, h-e); n = np.cross(n, e-a); n = n/(np.linalg.norm(n)+1e-6); m.ell(SKIN, c+n*.75, 2.05); m.ell(SKIN, c-n*.6, 1.95)
+            m.cap(SKIN, e, h, 1.8, 1.25); m.ell(SKIN, e+(h-e)*.3, 1.95); m.cap(BAND if s < 0 else DARK, e+(h-e)*.66, e+(h-e)*.86, 1.55, 1.5); m.ell(DARK, h, 1.65); m.ell(SKIN, h+(h-e)/np.linalg.norm(h-e)*.7, 1.25)
+        else: m.ell(PLATE, a+V(s*.15, 0, .3), (1.55, 1.75, 1.5)); m.cap(CLOTH, a, e, 1.2, 1.0); m.cap(CLOTH, e, h, 1.05, .8); m.cap(ARM, q, e+(h-e)*.85, 1.2, 1.0); m.ell(DARK, h, 1.05)
+    m.cap(SKIN, (0, .1, sh+.6), (0, .5, sh+(3.2 if r else 3.0)), 2.3 if r else 1.05, 2.0 if r else .95); m.push((0, .6, sh+(5.0 if r else 4.9)), yaw=look, tilt=head+lean*.8, sc=1. if r else .92); w = wind
+    if helm:
+        m.ell(ARM, (0, -.3, .7), (3.1, 3.6, 3.4)); m.ell(PLATE, (0, -1.1, 2.3), (1.9, 2.9, 1.9)); m.ell(VISOR, (0, 1.4, .5), (2.85, 2.4, 1.35)); m.box(DARK, (0, 2.4, -2.), (1.7, 1.3, 1.1), .5); m.cap(PLATE, (-2.9, -1.2, 1.4), (-3.1, -4.2, 3.9), .75, .35); m.cyl(STEEL, (2.95, 0, .3), 1., .5, roll=90); m.cyl(STEEL, (-2.95, 0, .3), 1., .5, roll=90)
+    else: skull(m, r, w, tails)
+    if r and tails: m.limb(BAND, [(-.3, -2.7, 1.6), (-.5, -5.6, 1.9+w), (-.2, -8.6, .5-w), (-.6, -11.4, .8+w)], 1.1, .5); m.limb(BAND, [(-.2, -2.7, 1.2), (-.2, -5.0, -.5+w*.5), (-.5, -7.6, -2.4-w*.4)], .95, .45)
+    m.pop(); m.pop(); m.pop(); m.pop(); return m
+def skull(m, r, w=0., tails=True):
+    """a bare head. Rusk: a jaw like a brick, a few days of beard, a red band round dark hair. Vey: fine features, full lips, and hair down her back, moved by the wind w"""
+    if r:
+        m.ell(SKIN, (0, .4, .2), (2.65, 2.85, 3.1), k=.4); m.box(SKIN, (0, 1.2, -1.9), (2.2, 1.75, 1.45), .9, k=.5); m.box(STUB, (0, 1.3, -2.2), (2.27, 1.78, 1.3), .9); m.ell(STUB, (0, 2.9, -2.95), (.85, .5, .6), k=.3); m.box(SKIN, (0, 2.95, .75), (1.9, .5, .5), .3, k=.4); m.cap(SKIN, (0, 3.1, .5), (0, 3.7, -.6), .42, .58, k=.4); m.ell(HAIR, (0, -1.0, 1.0), (2.85, 2.8, 2.9)); m.ell(HAIR, (0, -2.2, -1.2), (2.3, 1.5, 2.0))
+        for s in (1, -1): m.ell(SKIN, (s*2.7, -.1, -.3), (.5, .8, 1.)); m.ell(EYE, (s*1.12, 2.86, .18), (.62, .42, .3)); m.ell(LASH, (s*1.0, 3.1, .18), (.26, .25, .3)); m.cap(LASH, (s*.62, 3.3, .58), (s*1.75, 3.0, .86), .2, .17); m.box(STUB, (s*2.42, .95, -.9), (.3, .7, 1.3), .25)
+        m.cap(LASH, (-1.0, 2.98, -1.75), (.75, 3.02, -1.95), .15); m.tor(BAND, (0, .05, 1.75), 2.85, .78, tilt=7)
+    else:
+        m.ell(SKIN, (0, .5, .4), (2.3, 2.6, 2.8), k=.5); m.ell(SKIN, (0, 1.3, -1.5), (1.5, 1.6, 1.7), k=1.1); m.ell(SKIN, (0, 2.35, -2.5), (.55, .5, .5), k=.8); m.cap(SKIN, (0, 2.95, .3), (0, 3.3, -.62), .22, .34, k=.5)
+        for s in (1, -1):
+            m.ell(SKIN, (s*1.25, 1.95, -.55), (.8, .7, .75), k=.8); m.ell(EYE, (s*1.02, 2.62, .2), (.74, .42, .46)); m.ell(IRIS, (s*.98, 2.86, .2), (.4, .3, .42)); m.ell(LASH, (s*.98, 3.05, .2), (.2, .16, .22)); m.ell(EYE, (s*.98+.14, 3.14, .36), (.1, .1, .1))
+            m.cap(LASH, (s*.36, 2.96, .52), (s*1.1, 2.98, .74), .13, .17); m.cap(LASH, (s*1.1, 2.98, .74), (s*1.95, 2.36, .62), .17, .1); m.cap(HAIR, (s*.5, 2.98, 1.3), (s*1.2, 2.86, 1.6), .13, .13); m.cap(HAIR, (s*1.2, 2.86, 1.6), (s*1.95, 2.3, 1.36), .13, .08)
+        m.cap(LIPS, (0, 2.78, -1.72), (.62, 2.5, -1.6), .24, .1); m.cap(LIPS, (0, 2.78, -1.72), (-.62, 2.5, -1.6), .24, .1); m.ell(LIPS, (0, 2.62, -1.95), (.44, .42, .2)); m.cap(LASH, (-.3, 3.02, -1.8), (.3, 3.02, -1.8), .035)
+        m.ell(HAIR, (0, -.8, 1.2), (2.85, 3.0, 3.0)); m.cap(HAIR, (.7, 1.9, 3.1), (-2.3, 1.5, 1.6), 1.15, .7, k=.4); m.cap(HAIR, (.8, 1.9, 3.0), (2.4, 1.1, .6), 1.0, .7, k=.4); m.limb(HAIR, [(-2.4, 1.3, 1.4), (-2.75, .9, -1.2), (-2.6, .7, -3.4), (-3.1, .9, -5.4)], .8, .45, k=.3); m.limb(HAIR, [(2.4, .9, .8), (2.75, .5, -1.6), (2.7, .3, -3.6), (3.0, .5, -5.0)], .8, .45, k=.3)
+        if tails:
+            for x, o, L in ((0, 0, 1.), (1.6, .5, .85), (-1.6, -.5, .9)): m.limb(HAIR, [(x*.8, -2.0, 1.4), (x, -3.8, -.8+w*.3+o), (x*1.1, -5.0*L-w*.5, -3.8+w*.8+o), (x, -6.2*L-w, -6.8*L+w*1.4), (x*.8, -8.0*L-w*1.2, -9.4*L+w*2.0)], 1.7, .5, k=.6)
+        m.tor(BAND, (0, -.2, 2.0), 2.75, .36, tilt=24); m.cyl(PLATE, (-2.7, -.1, .2), .75, .5, roll=90); m.cyl(PLATE, (2.7, -.1, .2), .75, .5, roll=90); m.cap(DARK, (-2.7, .6, -.2), (-1.5, 2.6, -1.9), .18)
 V = lambda *a: np.array(a, float)
 def flat(who, line=TX, k=1., tint=(1, 1, 1)):
     """three flat tones for each stuff, for cel(); k, tint: how much light there is and its colour"""
     f = lambda *q: tuple(tuple(np.clip(np.array(c, float)*k*np.array(tint), 0, 255)) if c != line else line for c in q); r = who == 'rusk'
     a = ((84, 16, 40), (190, 38, 48), (255, 112, 80)) if r else ((14, 44, 84), (28, 124, 158), (120, 232, 226)); B = line
-    return {ARM: f(*a), PLATE: f(a[0], a[1], a[2]), CLOTH: f(B, a[0], a[1]) if not r else f(B, B, a[0]), DARK: f(B, B, a[0]), STEEL: f((66, 50, 110), (144, 126, 186), (240, 236, 252)), GUN: f(B, (66, 50, 110), (144, 126, 186)), STRAP: f(B, (110, 60, 50), (170, 100, 70)),
-        SKIN: f((140, 62, 56), (232, 146, 96), (255, 216, 160)), GLOW: ((255, 190, 90),)*3, STUB: f((84, 52, 66), (142, 98, 98), (190, 142, 126)), HAIR: f((66, 50, 110), (144, 126, 186), (214, 204, 226)) if r else f((190, 140, 96), (250, 222, 150), (255, 250, 220)), VISOR: ((255, 150, 50), (255, 206, 90), (255, 250, 210)), BAND: f((120, 14, 34), (230, 40, 44), (255, 112, 80)) if r else f((20, 96, 130), (70, 196, 200), (190, 250, 236))}
+    return {ARM: f(*a), PLATE: f(a[0], a[1], a[2]), CLOTH: f(B, a[0], a[1]), DARK: f(B, B, a[0]), STEEL: f((66, 50, 110), (144, 126, 186), (240, 236, 252)), GUN: f(B, (66, 50, 110), (144, 126, 186)), STRAP: f(B, (110, 60, 50), (170, 100, 70)), BRASS: f((170, 90, 50), (240, 170, 70), (255, 236, 150)),
+        SKIN: f((140, 62, 56), (222, 132, 88), (255, 204, 148)) if r else f((186, 96, 84), (246, 176, 128), (255, 226, 184)), GLOW: ((255, 190, 90),)*3, STUB: f((84, 46, 52), (150, 88, 72), (206, 134, 100)), HAIR: f(B, (62, 34, 44), (132, 78, 66)) if r else f((186, 116, 62), (248, 206, 110), (255, 246, 196)), VISOR: ((255, 150, 50), (255, 206, 90), (255, 250, 210)),
+        BAND: f((120, 14, 34), (230, 40, 44), (255, 112, 80)) if r else f((20, 96, 130), (70, 196, 200), (190, 250, 236)), LIPS: f((150, 30, 50), (222, 56, 72), (255, 120, 120)), EYE: ((236, 240, 244),)*3, LASH: (B, B, B), IRIS: (B, (20, 96, 130), (40, 150, 190))}
 def cast(p, who, x, y, sc=1., yaw=290, tint=(1, 1, 1), k=1., key=(.4, .6, .6), rim=None, rimdir=(.9, -.35, .15), pitch=3, wd=None, keep=1.2, fade=None, rimk=.62, **q):
     """puts a soldier into a picture; x, y: the feet"""
     big = sc > 1.7; return p.cel(hero(who, sc=sc, **q), flat(who, k=k, tint=tint), x, y, yaw=yaw, pitch=pitch, key=key, rim=rim, rimdir=rimdir, rimk=rimk, wd=(1.1 if big else .7) if wd is None else wd, inner=1.6 if big else 2.6, keep=keep, fade=fade)

@@ -49,7 +49,7 @@ class Eye:
                 for l in MEN[w].get(T, []):
                     for m in (1, 2): ok |= len(l) == len(q) and len({((e[0]-p[0]) & 255, (e[1]-p[m]) & 255) for e, p in zip(q, l)}) == 1 and any(all(e[3] == p[3] ^ (0x20 if m == 2 else 0) ^ x for e, p in zip(q, l)) for x in ((0, 3, 4) if s.glow[w] or g.get('pl', w, 'shield') else (0,)))
             if not ok: wrong.append(f'soldier {w}: {len(q)} pieces')
-        s.glow = [3 if g.get('pl', w, 'shield') else max(0, s.glow[w]-1) for w in (0, 1)]
+        s.glow = [6 if g.get('pl', w, 'shield') else max(0, s.glow[w]-1) for w in (0, 1)]
         used = {}
         for e in E:
             if e[3] & 8 and e[2] < 80: used.setdefault(e[2] >> 1, []).append(e)

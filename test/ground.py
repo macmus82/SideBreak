@@ -106,7 +106,7 @@ def stage(n, frames, hard, folder):
                 y = r*8+kc; y += (at-64-y+255)//256*256; a_, b_ = slice(y, y+8), slice(c*8, c*8+8)
                 if y < 0 or y+8 > len(W): continue
             else: x = (cam-14)//8; x += (c-x) % 32; a_, b_ = slice(r*8, r*8+8), slice(x*8, x*8+8)
-            if x > (cam+162)//8 if not st.up else not at-24 < y < at+144: continue      # beside the screen the map may still have the place that was there before
+            if x > (cam+162)//8 if not st.up else not at-24 < y < at+140: continue      # beside the screen the map may still have the place that was there before
             o_ = W[a_, b_].copy()
             if o_.shape != (8, 8): continue
             Bl.same(f, (a_.start//8, b_.start//8), o_, t, cm_[(r+1) & 31, c] & 3); undo.append((a_, b_, o_)); W[a_, b_] = 28+t

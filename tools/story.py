@@ -48,11 +48,11 @@ def hulk(p, x, y, k=1., c=TX, c2=(58, 28, 74), hot=(255, 196, 100)):
     p.line(*q((8, -13))[0], *q((36, -8))[0], 1.8*k, c); p.line(*q((10, -23))[0], *q((30, -17))[0], 1.3*k, c); p.hit = np.maximum(p.hit, (np.hypot((p.x-x-14*k)/(26*k), (p.y-y+18*k)/(22*k)) < 1)*.5)
 def title():
     p = Pic(160, 144, 21); p.sky([(0, (8, 14, 27)), (44, (8, 14, 27)), (54, (34, 20, 72)), (76, (40, 22, 82)), (82, (120, 34, 96)), (90, (128, 36, 92)), (95, (236, 84, 62)), (103, (244, 104, 58)), (107, (255, 196, 100)), (124, (255, 210, 110))]); p.stars(60, 58); J = (34, 14, 48)
-    hz = p.I.copy(); p.ringed(108, 82, 45, (44, 24, 92), (122, 72, 170), (255, 198, 214), sun=(.85, -.25), tilt=-.4, bands=.55); p.hit = np.maximum(p.hit, (np.hypot(p.x-108, p.y-82) < 45)*(p.y < 92)*.45); k = np.clip((p.y-88)/12, 0, 1)[..., None]; p.I = p.I*(1-k)+hz*k
+    hz = p.I.copy(); p.ringed(118, 98, 40, (44, 24, 92), (122, 72, 170), (255, 198, 214), sun=(.85, -.25), tilt=-.4, bands=.55); p.hit = np.maximum(p.hit, (np.hypot(p.x-118, p.y-98) < 40)*(p.y < 92)*.45); k = np.clip((p.y-88)/12, 0, 1)[..., None]; p.I = p.I*(1-k)+hz*k
     for x, h, l in ((152, 34, -5), (46, 22, -3)): p.palm(x, 114, h, J, l, 7, 13, 4.5, int(x), 2.2)
     p.bush(112, 3, J, 3, 10, L=12, w=4.5); p.bush(97, 3, J, 5, 7, 50, 122, L=13, w=5.5); p.poly([(44, 124), (56, 98), (116, 98), (128, 124)], J); p.glow(20, 98, 20, (255, 150, 60), .5); hulk(p, 0, 116)
-    k = dict(pitch=3); p.cel(hero('vey', ((6.4, 0, 0), (-4.6, 0, -8)), 17, 6, 1., 8, twist=-6, wind=1., sc=2.85), flat('vey'), 95, 130, yaw=292, key=(.45, .6, .6), rim=(255, 226, 170), rimdir=(.9, -.35, .15), **k)
-    p.cel(hero('rusk', ((6., 0, 0), (-5, 0, -8)), 15, 6, 1.4, 6, twist=6, wind=.8, sc=2.95), flat('rusk'), 66, 131, yaw=66, key=(-.45, .6, .6), rim=(255, 226, 170), rimdir=(-.9, -.35, .15), **k)
+    k = dict(pitch=3); p.cel(hero('vey', ((5.4, 0, 0), (-4.2, 0, -8)), 14, 3, .8, 4, look=-16, twist=-6, wind=1., sc=2.85), few('vey'), 101, 130, yaw=304, key=(.45, .6, .6), rim=(255, 226, 170), rimdir=(.9, -.35, .15), **k)
+    p.cel(hero('rusk', ((6.4, 0, 0), (-6., 0, -4)), 12, 0, 1.6, 4, look=14, twist=6, wind=.8, wide=4.2, toes=14, sc=2.95), flat('rusk'), 58, 131, yaw=52, key=(-.45, .6, .6), rim=(255, 226, 170), rimdir=(-.9, -.35, .15), **k)
     for x, y, L in ((0, 104, 20), (14, 111, 16), (30, 114, 14), (44, 115, 12), (60, 117, 12), (80, 117, 12), (100, 116, 12), (116, 114, 13), (130, 110, 16), (145, 104, 18), (159, 98, 21)):
         for a in (-2.8, -2.3, -1.8, -1.3, -.85, -.35): p.frond(x, y+4, a, L, 5., TX, .7, 8)
         p.poly([(x-10, y+4), (x+10, y+4), (x+12, 144), (x-12, 144)], TX)
@@ -62,7 +62,136 @@ def title():
     m1, x1 = letters(p, 'SIDE', 5.5, 6, 1.63, 2.15, 1.15, f(-1)); m2, x2 = letters(p, 'BREAK', x1+3.6, 6, 1.63, 2.15, 1.15, f(1)); m = m1 | m2
     cr = [(split_(r, x, 4, y1, 3.4, 2.4, d), w) for x, y1, w, d in ((17, 24, 1.2, .2), (46, 42, 1.3, -.3), (93, 42, 1.3, .1), (130, 42, 1.3, .3), (147, 30, 1.2, -.4))]
     cr.append((split_(r, x1+1, 4, 44, 3., 2.2, -.1), 1.6)); forged(p, m, (255, 246, 226), (206, 168, 146), (122, 82, 96), (255, 252, 236), 3, cr, hot=((58, 14, 26), (255, 112, 36), (255, 232, 150)), glow=.0, line=TX)
-    p.embers(26, y0=48, y1=108, x1=60); return p.bloom(.14).done(1.02, sink=(114, 120))
+    p.embers(26, y0=48, y1=108, x1=60); return paint(p.bloom(.14).done(1.02, sink=(114, 120)), 'rusk_t', 'vey_t')
+
+
+GOLD = ((98, 48, 58), (226, 142, 92), (255, 228, 168))
+def few(who):
+    """flat() with one warm set of colours for skin and hair, like the portraits: four colours are all a tile has"""
+    t = flat(who); a, b, c = GOLD
+    if who == 'vey': t.update({SKIN: (b, c, c), HAIR: (a, b, c), BAND: (a, b, c), LIPS: (a, a, a), STRAP: t[CLOTH], BRASS: (b, c, c), EYE: (c,)*3, IRIS: (TX,)*3})
+    else: t.update({SKIN: (a, b, c), STUB: (a, b, b), HAIR: (TX, TX, a), BRASS: (b, c, c), STRAP: (TX, a, a), EYE: (c,)*3})
+    return t
+# four faces, point by point: at this size a camera is no use. k: the dark line, a b c: skin and hair, 1 2 3: his red
+FACES = dict(
+    rusk=(32, 7, """
+......kkkkkkkkkk...
+....kkaakaaakaakk..
+...kaaaaaaaaaaaaak.
+...k2333333322222k.
+...k2333333332222k.
+...k1222222222211k.
+...kkkkkkkkkkkkkkk.
+...kcccccccccbbakk.
+..kbckkkkckkkkbakak
+..kacckkcckkccbakbk
+..kabcccccbccccbabk
+...kbccccbabcccbak.
+...kbbccbaaabccbak.
+...kabbbbbbbbbbbak.
+...kabbkkkkkkbbaak.
+...kabbbbbbbbbbaak.
+....kabbbabbbbaak..
+.....kaabbbbaaak..."""),
+    vey=(115, 2, """
+.....kkkkkkkk.....
+...kkbbccccbbkk...
+..kbbbccbbbccbbk..
+..kbbccbbbbbbccbk.
+.kbbccbbbaabbbcbk.
+.kbbcbbaakaabbcbk.
+.kbccbakccckabcbk.
+.kbcbbacccccabbck.
+.kbcbacccccccabbk.
+.kbcbacbbcbbcabbk.
+.kbcbackkckkcabbk.
+.kbcbaccacaccabbk.
+.kbcbaccccccbabbk.
+kbbcbacccccccabcbk
+kbcbbacccbcccabcbk
+kbcbbbcccccccabcbk
+kbcbbaccaaaccabcbk
+kbccbbaccbccabbcbk
+kbbcbbaacccaakbbck
+kabccbkabbbakkbcbk
+.kbbcbkkabbbkkbcbk
+.kabbck.abbb.kbcbk
+..kabbk.abb..kabk."""),
+    locks=(111, 23, """
+....kabbcbk.......kbcbbk..
+....kabbccbk.....kbbcbbk..
+...kabbbcbbk.....kbbccbbk.
+...kabbccbbk.....kabbccbk.
+...kbbbcbbk.......kabbcbbk
+...kbbccbbk.......kabbccbk
+...kabbcbbk........kabbcbk
+....kabbcbk........kbbcbk.
+....kabbbk.........kabbbk.
+.....kabbk..........kabk..
+.....kkak............kkk..
+......kk.................."""),
+    rusk_t=(44, 40, """
+........kkkkkkkkk.....
+......kkaakaaakaakk...
+.....kaaaaaaaaaaaaakk.
+....k2333333322222221k
+....k2333333332222221k
+....k1222222222211111k
+....kkkkkkkkkkkkkkkkk.
+....kkkkkkkkkkkkkaabak
+...kkkkkckkkkkcbacbabk
+...kckkccckkkccbabcabk
+...kcbcccccccccbabbak.
+..kccbccccccccbbaaak..
+..kbbaccccccbbbbaak...
+...kaabbbbbbbbbbaak...
+...kbbbbbbbbbbbbaak...
+...kkkkkkbbbbbbaaak...
+...kbbbbbbbbbbbaak....
+....kbbabbbbbbaaak....
+....kabbbbbbaaaakk....
+.....kkaaaaaakkk......"""),
+    vey_t=(93, 39, """
+.......kkkkkkkkkkkkkkk
+.....kkbbcccbbkkkkkkkk
+....kbbccbbbccbbkkkkkk
+...kbbccbbbbbbcbbkkkkk
+..kbbccbbbaaabbbbkkkkk
+..kbccbbaacccaabbkkkkk
+.kbbcbbakcccccabbkkkkk
+.kbccbbacccccccabkkkkk
+kbbcbbacaacccaabkkkkkk
+kbccbbackkkcckkkkkkkkk
+kbcbbbaccbkcccbkkkkkkk
+kbcbbbacccccccckkkkkkk
+kbbcbbacccccbcckkkkkkk
+kbbcbbbaccccccbkkkkkkk
+kbcbcbbacccaaackkkkkkk
+kbbcbbbaaccccckkkkkkkk
+kabbcbbkaacccakkkkkkkk
+.kabbcbkbaakkkkkkkkkkk
+.kabbbbkbbkkkkkkkkkkkk"""))
+def paint(q, *who):
+    """q: a finished picture"""
+    a, w, d = q; C_ = dict(k=TX, **dict(zip('abc', GOLD)), **{'1': (110, 14, 36), '2': (206, 44, 50), '3': (255, 112, 80)})
+    for n in who:
+        x0, y0, t = FACES[n]
+        for y, l in enumerate(t.split()):
+            for x, c in enumerate(l):
+                if c != '.': a[y0+y, x0+x] = np.array(C_[c])/255; d[y0+y, x0+x] = .12
+        for y in range(y0//8, (y0+len(t.split())-1)//8+1): w[y*20+x0//8:y*20+(x0+len(l)-1)//8+1] *= 1.6
+    return a, w, d
+def choose():
+    """who goes first: the two of them full length, each before a sun of their own. The left half and the right half have their own palettes, so either can go dark"""
+    p = Pic(160, 96, 9); p.I[:] = TXT0
+    for x0, a, b, c in ((40, (92, 14, 38), (200, 44, 44), (255, 150, 70)), (120, (16, 40, 84), (28, 110, 150), (130, 226, 220))):
+        half = (p.x < 80) == (x0 < 80); d = np.hypot(p.x-x0, p.y-43); t = np.clip((p.y-6)/74, 0, 1); col = np.stack([np.interp(t, [0, .5, 1], [c[i], b[i], a[i]]) for i in range(3)], -1)/255
+        cut = ((p.y-40) % 7 < np.clip((p.y-38)/9, 0, 4.4)) & (p.y > 40); m = (d < 37) & ~cut; p.I = np.where((m & half)[..., None], col, p.I);
+        for y, w in ((89.5, 34), (92, 26), (94.2, 15)): k = np.clip(1-np.abs(p.x-x0)/w, 0, 1)**.6*(np.abs(p.y-y) < .8)*half; p.lay(k, b)
+    p.poly([(4, 88.4), (76, 88.4), (74, 91), (6, 91)], TX); p.poly([(84, 88.4), (156, 88.4), (154, 91), (86, 91)], TX)
+    p.cel(hero('rusk', sc=2.62, wind=.8, **dict(PROUD['rusk'], hold=((-9., 2.4, 1.2), 72, -12))), few('rusk'), 42, 89.5, yaw=16, pitch=3, key=(-.4, .75, .5), wd=1.2, inner=1.6)
+    p.cel(hero('vey', sc=2.66, wind=1.2, **PROUD['vey']), few('vey'), 119, 89.5, yaw=-18, pitch=3, key=(.4, .75, .5), wd=1.2, inner=1.6, own={HAIR: (.3, .74)})
+    return paint(p.done(1.02, sink=(93, 97)), 'rusk', 'vey', 'locks')
 
 
 # ---------------------------------------------------------------- how it began
@@ -360,4 +489,4 @@ def log():
     p.poly([q(104, 14), q(124, 14), q(124, 36), q(112, 39), q(102, 34), q(98, 26)], (190, 240, 236), .13); p.cel(m, gl, 80, 44, pitch=4, key=(.5, .6, .6), rim=(120, 236, 220), rimdir=(.9, .1, .2), rimk=.7, wd=1.)
     m = Model(); m.k = 1.6; m.cap(DARK, (62, -6, -52), (46, 4, -36), 13, 9); m.cap(DARK, (46, 4, -36), (36, 9, -25), 7.4, 6.); m.cap(DARK, (36, 9, -25), (28, 11, -17.5), 6., 4.6); m.k = 0.; m.box(PLATE, (39, 13.4, -27), (4.6, 2., 3.6), 1.2, roll=40); m.box(ARM, (54, 9, -44), (13, 8, 5), 2.4, roll=48); p.cel(m, gl, 82, 44, pitch=4, key=(-.5, .6, .6), rim=(120, 236, 220), rimdir=(-.8, .1, .5), rimk=.72, wd=1.)
     return p.bloom(.25).done(1.05, sink=(90, 97))
-PICS = dict(title=title, fleet=fleet, verge=verge, s1=s1, s2=s2, s3=s3, s4=s4, s5=s5, s6=s6, s7=s7, charge=charge, hold=hold, dawn1=dawn1, hold2=hold2, dawn3=dawn3, both=both, dawn2=dawn2, over=over, log=log)
+PICS = dict(title=title, fleet=fleet, verge=verge, s1=s1, s2=s2, s3=s3, s4=s4, s5=s5, s6=s6, s7=s7, charge=charge, hold=hold, dawn1=dawn1, hold2=hold2, dawn3=dawn3, both=both, dawn2=dawn2, over=over, log=log, choose=choose)

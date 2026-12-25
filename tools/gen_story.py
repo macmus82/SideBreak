@@ -29,7 +29,7 @@ def letters():
     return quant.enc(np.array(T).reshape(-1, 64))
 
 
-BLACK = 'title fleet s1 s2 s3 charge hold hold2 dawn1 log'.split()               # these look better when every palette has the words' black
+BLACK = 'title fleet s1 s2 s3 charge hold hold2 dawn1 log choose'.split()               # these look better when every palette has the words' black
 PAIRS = np.array([(i, j) for i in range(4) for j in range(i+1, 4)])
 def blend(X, P, dit):
     """each point as a mixture of two of the palette's four colours: what the eye will see, which pair, how much of the second"""
@@ -68,9 +68,13 @@ SHARED = 'both dawn1 dawn3'.split()                                             
 def shared(a, w, black):
     T = quant.split(a); N = seam.grid(len(T)//20, 20); P, o, _ = min((seam.master(T, 7, N, m, None, w, 2., (sd,), dit=.8) for m, sd in ((13, 0), (16, 0), (16, 1), (16, 2))), key=lambda q: q[2]); near = (((P-TXT0)@quant.W)**2).sum(-1) < (.006 if black else .0008); P[near] = TXT0
     ix = quant.indices(T, P, o, .8); pat, inv = np.unique(ix, axis=0, return_inverse=True); z = np.zeros(len(T), int); return dict(pal=P, tiles=pat, map=inv.reshape(-1), own=o, fx=z, fy=z, rgb=quant.join(np.take_along_axis(P[o], ix[..., None], 1), 20))
+def halves(a, w, d, left=4):
+    """the left half and the right half, each with palettes of its own"""
+    q = [best(a[:, x:x+80], k, 120, d[:, x:x+80], w.reshape(-1, 20)[:, x//8:x//8+10].ravel(), 6, True) for x, k in ((0, left), (80, 7-left))]; L, R = q; h = a.shape[0]//8; j = lambda f, o: np.hstack([L[f].reshape(h, 10), R[f].reshape(h, 10)+o]).ravel(); z = np.zeros(h*20, int)
+    return dict(pal=np.concatenate([L['pal'], R['pal']]), tiles=np.concatenate([L['tiles'], R['tiles']]), map=j('map', len(L['tiles'])), own=j('own', left), fx=z, fy=z, rgb=np.hstack([L['rgb'], R['rgb']]), err=L['err']+R['err'])
 def pic(n):
     """palettes (56), map 18 x 32, colours 18 x 32, tiles"""
-    a, w, d = story.PICS[n](); h = a.shape[0]//8; q = shared(a, w, n in BLACK) if n in SHARED else best(a, 7, 328 if h == 18 else 240, d, w, 6 if n == 'title' else 4, n in BLACK); M = np.zeros((18, 32), np.uint8); A = np.full((18, 32), 0x0F, np.uint8); k = q['map'].reshape(h, 20)
+    a, w, d = story.PICS[n](); h = a.shape[0]//8; q = halves(a, w, d) if n == 'choose' else shared(a, w, n in BLACK) if n in SHARED else best(a, 7, 328 if h == 18 else 240, d, w, 6 if n == 'title' else 4, n in BLACK); M = np.zeros((18, 32), np.uint8); A = np.full((18, 32), 0x0F, np.uint8); k = q['map'].reshape(h, 20)
     M[:h, :20] = (128+k) & 255; A[:h, :20] = q['own'].reshape(h, 20) | (k > 255) << 3 | q['fx'].reshape(h, 20) << 5 | q['fy'].reshape(h, 20) << 6; P = np.zeros((7, 4, 3)); P[:len(q['pal'])] = q['pal']
     return bytes([len(q['tiles']) & 255, len(q['tiles']) >> 8])+bytes(6)+quant.word(P).astype('<u2').tobytes()+M.tobytes()+A.tobytes()+quant.enc(q['tiles']), q['rgb']
 def small(i):
@@ -118,7 +122,7 @@ def texts():
 CODE = open(os.path.abspath(__file__)).read().split('# ------------')[0]          # what makes the bytes; new words alone don't repaint anything
 def one(n): return cached('pic-'+n, SRC+['story.py', 'hive.py'], pic, n, key=CODE) if isinstance(n, str) else cached(f'small-{n}', SRC+['arms.py', 'faces.py'], small, n, key=CODE)
 def build(pk):
-    N = list(story.PICS); assert N == ['title']+[n for n, _ in STORY]+['over', 'log'], N
+    N = list(story.PICS); assert N == ['title']+[n for n, _ in STORY]+['over', 'log', 'choose'], N
     with Pool(int(os.environ.get('JOBS', 5))) as p: out = p.map(one, N+list(range(10)), 1)
     for i, n in enumerate(N): pk.define('PIC_'+n.upper(), i)
     pk.table('pics', [pk.add('_pic_'+n, o[0]) for n, o in zip(N, out)]); pk.table('smalls', [pk.add(f'_small_{i}', o[0]) for i, o in enumerate(out[len(N):])]); pk.add('LETTERS', letters()); texts(); return out

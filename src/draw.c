@@ -4,8 +4,9 @@
 /* Puts everything on the screen: who is where, which picture they need, and the status bar. */
 u8 mlist[2][32], mshown[2];
 static const u8 pic_air[5] = { 0, 2, 4, 6, 8 };
+static u8 calm[2];                                        /* how long each of them has been standing about */
 FN void man(u8 i) {
-  soldier *m = pl+i; u8 f, sx, sy, b; u16 src;
+  soldier *m = pl+i; u8 f, sx, sy, b, c = calm[i]; u16 src; calm[i] = 0;
   if (m->act == A_OUT) return;
   switch (m->act) {
     case A_PRONE: f = PIC_PRONE+((tick >> 4) & 1); break;
@@ -20,8 +21,10 @@ FN void man(u8 i) {
       if (gst == G_WIN && m->gnd) f = PIC_CHEER;
       else if (!m->gnd) f = m->fire > 24 && !m->trig && m->aim != 4 && m->vy < 0x180 ? PIC_FLIP+((m->an >> 2) & 7) : PIC_RISE+pic_air[m->aim]+(m->vy > 0);
       else if (m->vx && m->aim < 4) { u8 k = (m->an >> 2)+(i ? m->an >> 4 : 0); f = PIC_RUN+(m->aim << 3)+(k & 7); }
-      else if (m->an < 6 && !m->vx && m->ground && !m->trig) f = PIC_LAND;
-      else f = (tick & 32 ? PIC_BREATH : PIC_STAND)+m->aim;
+      else {
+        if (!m->vx && !m->aim && !m->trig && m->fire > 60) calm[i] = c < 90 ? c+1 : c;
+        if (m->an < 6 && !m->vx && m->ground && !m->trig && c < 20) f = PIC_LAND; else if (calm[i] == 90) f = PIC_PROUD+((tick >> 5) & 1); else f = (tick & 32 ? PIC_BREATH : PIC_STAND)+m->aim;
+      }
   }
   if (f != mshown[i] && vq_left > 18) { b = (i ? B_MAN_VEY : B_MAN_RUSK)+(f >> 6); src = (u16)(0x40 | (f & 63)) << 8; copy_far(b, (u8 *)src, mlist[i], 32); vq(b, src+32, i ? 0x8100 : 0x8000, mlist[i][0] << 1); mshown[i] = f; }
   if (!m->shield && (m->inv & 2) && !stop_t && m->act < A_CUT) return;                /* flickers after a hit; never in the middle of a move */

@@ -17,5 +17,5 @@ extern save_t __at(0xD600) sv; extern rec_t __at(0xD680) rec; extern med_t __at(
 enum { M_CONT, M_NEW, M_RUN, M_RUSH, M_PICK, M_LINK, M_BOOK, M_OPT, M_EASY, M_HARD };
 void ui_boot(void) BANKED; void ui_home(void) BANKED; u8 ui_title(void) BANKED; u8 ui_link(void) BANKED; void ui_story(u8 a, u8 b) BANKED; void ui_armoury(void) BANKED; u8 ui_over(u8 seg) BANKED; void ui_result(u8 mode, u16 n) BANKED; void ui_rank(u16 t) BANKED; void ui_boon(void) BANKED; u8 ui_doors(void) BANKED; void ui_log(u8 n) BANKED;
 u8 ui_pause(void) BANKED; void save_game(void) BANKED; void save_rec(void) BANKED;
-extern u8 deaths, s_deaths, hurts, top_combo, s_logs, mission;
+extern u8 first, deaths, s_deaths, hurts, top_combo, s_logs, mission;
 void score_set(u32 v) BANKED;

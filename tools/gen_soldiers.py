@@ -15,7 +15,7 @@ def one(a):
     return figure(M.photo(who, _P[who][i][1]), M.AX, M.AY, 0 if who == 'rusk' else 1, 2)
 def make(who):
     with ProcessPoolExecutor(8) as p: return list(p.map(one, [(who, i) for i in range(len(M.poses(who)))], chunksize=4))
-NAMES = ('stand', 'breath', 'run', 'rise', 'flip', 'prone', 'dash', 'slide', 'slam', 'land', 'cut', 'hurt', 'down', 'cheer')
+NAMES = ('stand', 'breath', 'run', 'rise', 'flip', 'prone', 'dash', 'slide', 'slam', 'land', 'cut', 'hurt', 'down', 'proud', 'cheer')
 def build(pk):
     for who in ('rusk', 'vey'): fr = cached('soldier-'+who, SRC, make, who); print(who, len(fr), 'pictures, pieces', np.mean([f[0] for f in fr]).round(2)); pk.run('MAN_'+who.upper(), fr, 256)
     L = [n for n, _ in M.poses('rusk')]
